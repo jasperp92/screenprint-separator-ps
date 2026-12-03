@@ -99,7 +99,7 @@ function defaultState() {
       minDot: 2,
       maxDot: 98,
       halftoneOutput: "dots", // "dots" oder "coverage"
-      previewView: "blend", // Vorschau im Rastermodus: "blend" oder "dots"
+      fitPreview: "auto", // „Einpassen“ im Rastermodus: "auto", "blend" oder "dots"
       ignorePaper: false,
       preserveSolid: false,
       previewSize: 1200,
@@ -121,6 +121,8 @@ function normalizeState(saved) {
   if (![800, 1200, 1600].includes(settings.previewSize)) settings.previewSize = 1200;
   if (!["composite", "layer"].includes(settings.sourceMode)) settings.sourceMode = "composite";
   if (!["layers", "spot"].includes(settings.output)) settings.output = "layers";
+  if (!["auto", "blend", "dots"].includes(settings.fitPreview)) settings.fitPreview = "auto";
+  delete settings.previewView; // ersetzt durch fitPreview
   return {
     ...base,
     ...saved,

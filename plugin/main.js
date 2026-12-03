@@ -787,15 +787,18 @@ function buildHalftone(wrap) {
       t("Fit preview"),
       select(
         [
+          ["auto", t("Automatic")],
           ["blend", t("Blended look")],
           ["dots", t("Halftone dots")],
         ],
-        s.previewView,
-        (value) => change(() => (s.previewView = value)),
+        s.fitPreview,
+        (value) => change(() => (s.fitPreview = value)),
       ),
     ),
   );
-  wrap.appendChild(hint(t("Zoomed views (100% and more) always show the real halftone dots.")));
+  wrap.appendChild(
+    hint(t("Automatic: real dots as soon as a halftone cell is at least 4 px on screen, otherwise the blended look. Zoomed views (100% and more) always show the real dots.")),
+  );
   wrap.appendChild(row({ text: t("Screen angles"), info: INFO.angle }));
   state.inks.forEach((ink, i) => {
     wrap.appendChild(
@@ -1239,6 +1242,18 @@ async function readCrop(x0, y0, width, height, pad) {
   return { ...src, inner: { x: x0 - offsetX, y: y0 - offsetY, width, height } };
 }
 
+/**
+ * „Einpassen“ im Rastermodus: echte Punkte zeigen? Automatisch, sobald eine
+ * Rasterzelle auf dem Bildschirm mindestens 4 px groß ist (k = Anzeigefaktor).
+ */
+function fitShowsDots(fit, k) {
+  const s = state.settings;
+  if (s.fitPreview === "dots") return true;
+  if (s.fitPreview === "blend") return false;
+  const cellOnScreen = (fit.resolution / s.lpi) * fit.scale * k;
+  return cellOnScreen >= 4;
+}
+
 async function runDialogPreview(draft = false) {
   const fit = draft ? dlg.fitHalf : dlg.fit;
   if (!fit) return;
@@ -1252,15 +1267,16 @@ async function runDialogPreview(draft = false) {
   let height;
   let displayWidth;
   let displayHeight;
+  let fitDots = false;
 
   if (dlg.zoom === "fit") {
-    const result = separate(fit, previewJob(fit, { scale: fit.scale, dots: s.previewView === "dots", draft }));
-    const binary = !(s.mode === "halftone" && s.previewView !== "dots");
-    dlg.shares = stateShares(result.masks, fit.width * fit.height, getModel().palette, binary);
+    const k = Math.min(paneWidth / fit.width, paneHeight / fit.height);
+    fitDots = s.mode !== "halftone" || fitShowsDots(fit, k);
+    const result = separate(fit, previewJob(fit, { scale: fit.scale, dots: fitDots, draft }));
+    dlg.shares = stateShares(result.masks, fit.width * fit.height, getModel().palette, fitDots);
     rgb = film === null ? result.simulation : maskToRgb(result.masks[film]);
     width = fit.width;
     height = fit.height;
-    const k = Math.min(paneWidth / width, paneHeight / height);
     displayWidth = Math.round(width * k);
     displayHeight = Math.round(height * k);
     dlg.display = { mode: "fit" };
@@ -1291,7 +1307,7 @@ async function runDialogPreview(draft = false) {
     dlg.display = { mode: "zoom", x0, y0, regionWidth, regionHeight };
   }
 
-  const lossless = dlg.zoom !== "fit" || (s.mode === "halftone" && s.previewView === "dots");
+  const lossless = dlg.zoom !== "fit" || (s.mode === "halftone" && fitDots);
   img.src = await ps.toDataUrl(rgb, width, height, { lossless });
   img.style.width = `${displayWidth}px`;
   img.style.height = `${displayHeight}px`;

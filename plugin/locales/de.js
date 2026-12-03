@@ -107,7 +107,8 @@ module.exports = {
   "Fit preview": "Vorschau Einpassen",
   "Blended look": "Mischwirkung",
   "Halftone dots": "Rasterpunkte",
-  "Zoomed views (100% and more) always show the real halftone dots.": "In der Zoomansicht (100 % und mehr) sind immer die echten Rasterpunkte zu sehen.",
+  "Automatic: real dots as soon as a halftone cell is at least 4 px on screen, otherwise the blended look. Zoomed views (100% and more) always show the real dots.":
+    "Automatisch: echte Rasterpunkte, sobald eine Rasterzelle auf dem Bildschirm mindestens 4 px groß ist, sonst die Mischwirkung. In der Zoomansicht (100 % und mehr) sind immer die echten Rasterpunkte zu sehen.",
   "Screen angles": "Rasterwinkel",
   "Different angles avoid moiré; check on the actual mesh.": "Unterschiedliche Winkel vermeiden Moiré; am konkreten Gewebe prüfen.",
   "Smoothing and trapping": "Glättung und Trapping",

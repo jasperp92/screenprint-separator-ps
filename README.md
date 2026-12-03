@@ -155,8 +155,10 @@ assignment are tested against the Python app. Some parts are improved:
 
   *The example zoomed 3×: original and the overlapping halftone dots of all four
   inks as they print.*
-- **“Blended look” preview** shows the expected color impression of the
-  halftone without moiré; “Halftone dots” shows the real dots.
+- **Fit preview of halftones**: *Automatic* (default) shows the real dots as
+  soon as a halftone cell is at least 4 px on screen, otherwise the *blended
+  look*, the expected color impression without moiré. Both can also be chosen
+  explicitly; zoomed views always show the real dots.
 - **Smoothing and trapping** are scaled to the preview size, so preview and
   result match.
 - **Quick preview**: while settings change, the preview first shows a fast
