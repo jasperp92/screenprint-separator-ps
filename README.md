@@ -12,6 +12,13 @@ in Photoshop.
 
 The plugin UI is available in English and German.
 
+![Detail of a painting: original, solid separation and halftone dots](docs/images/overview.png)
+
+*Example used throughout this README: a detail of the painting at 1:1 (300 ppi).
+Left to right: original, solid separation with four inks (lemon yellow, sky
+blue, petrol, dark green on white paper) and the AM halftone at 36 lpi with real
+dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
+
 ## Workflow
 
 1. Prepare the image in Photoshop. The **document resolution is the film
@@ -35,10 +42,20 @@ The plugin UI is available in English and German.
      options).
 
    Everything is a single history step (Ctrl/Cmd+Z).
+
+   ![Layer group created by the plugin](docs/images/layers.svg)
+
+   *The group for the example: one fill layer per ink with its mask (white =
+   ink) and opacity. The simulation stays hidden because the stack already
+   shows the overprints exactly.*
 5. Retouch the masks in Photoshop if needed.
 6. **Export films**: one 1-bit TIFF per ink (ink = black) at document
    resolution, optionally mirrored. The masks are read back from Photoshop, so
    retouching is included.
+
+   ![Films for the four inks](docs/images/films.png)
+
+   *The four films of the example's solid separation (black = ink).*
 
 ## Colors
 
@@ -69,6 +86,11 @@ assignment are tested against the Python app. Some parts are improved:
   steps. **Tone optimization** adjusts the coverages so that the printed mix of
   overlapping dots (Neugebauer model, mixed in XYZ) matches the image color.
   0 % behaves like the app.
+
+  ![Halftone detail: original and simulated dots](docs/images/halftone-detail.png)
+
+  *The example zoomed 3×: original and the overlapping halftone dots of all four
+  inks as they print.*
 - **“Blended look” preview** shows the expected color impression of the
   halftone without moiré; “Halftone dots” shows the real dots.
 - **Smoothing and trapping** are scaled to the preview size, so preview and
@@ -112,7 +134,13 @@ This includes a completeness check of the translations and a smoke test
 languages and clicks through all tabs.
 
 `test/make_golden.py` regenerates the reference data from the Python app.
+`scripts/make-readme-images.js` regenerates the images in `docs/images` from
+`docs/images/source.png` with the plugin's own separation code.
 
 ## License
 
 MIT, see [LICENSE](LICENSE). Free to use, modify and distribute.
+
+The example images are an exception: the painting “Späti P-West” (oil on
+canvas, 2026) and the images in `docs/images` derived from it are © Jasper
+Precht and are not covered by the MIT license.

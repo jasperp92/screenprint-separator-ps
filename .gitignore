@@ -1,3 +1,7 @@
 node_modules/
 *.ccx
 .DS_Store
+
+# Large originals of the README example (only the crop docs/images/source.png is used)
+docs/images/input.jpg
+docs/images/painting.png
