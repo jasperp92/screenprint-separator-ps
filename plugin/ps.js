@@ -145,9 +145,11 @@ async function readSource(source, maxSize = 0, region = null) {
 /**
  * RGB-Puffer als Data-URL für ein <img>. Bevorzugt Photoshops JPEG-Encoder;
  * falls der (z. B. während eines modalen Fensters) nicht verfügbar ist, ein
- * eigener PNG-Encoder.
+ * eigener PNG-Encoder. lossless: immer PNG, damit feine Rasterpunkte nicht
+ * durch die JPEG-Kompression verschwimmen.
  */
-async function toDataUrl(rgb, width, height) {
+async function toDataUrl(rgb, width, height, { lossless = false } = {}) {
+  if (lossless) return pngDataUrl(rgb, width, height);
   try {
     const imageData = await imaging.createImageDataFromBuffer(rgb, {
       width,

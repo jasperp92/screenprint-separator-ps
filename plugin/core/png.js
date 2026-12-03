@@ -1,7 +1,8 @@
 "use strict";
 
-// Minimaler PNG-Encoder (unkomprimierte Deflate-Blöcke) als Ausweichweg für
-// Vorschaubilder, falls Photoshops JPEG-Encoder nicht verfügbar ist.
+// Minimaler PNG-Encoder (unkomprimierte Deflate-Blöcke) für verlustfreie
+// Vorschaubilder (Rasterpunkte) und als Ausweichweg, falls Photoshops
+// JPEG-Encoder nicht verfügbar ist.
 
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
@@ -46,29 +47,32 @@ function encodePng(rgb, width, height) {
   chunk("IDAT", zlibLength, (p) => {
     out[p] = 0x78;
     out[p + 1] = 0x01;
+    // Rohdaten (je Zeile Filterbyte 0 + RGB) erst zusammenstellen …
+    const data = new Uint8Array(raw);
+    for (let row = 0; row < height; row++) {
+      data.set(rgb.subarray(row * width * 3, (row + 1) * width * 3), row * rowLength + 1);
+    }
+    // … dann in Blöcke zu höchstens 65535 Byte kopieren.
     let q = p + 2;
-    let a = 1;
-    let b = 0;
-    let remaining = raw;
-    let row = 0;
-    let col = 0; // Position innerhalb der Zeile (0 = Filterbyte)
-    while (remaining > 0) {
-      const size = Math.min(65535, remaining);
-      remaining -= size;
-      out[q] = remaining === 0 ? 1 : 0;
+    for (let offset = 0; offset < raw; offset += 65535) {
+      const size = Math.min(65535, raw - offset);
+      out[q] = offset + size >= raw ? 1 : 0;
       view.setUint16(q + 1, size, true);
       view.setUint16(q + 3, ~size & 0xffff, true);
-      q += 5;
-      for (let i = 0; i < size; i++) {
-        const value = col === 0 ? 0 : rgb[row * width * 3 + col - 1];
-        out[q++] = value;
-        a = (a + value) % 65521;
-        b = (b + a) % 65521;
-        if (++col === rowLength) {
-          col = 0;
-          row++;
-        }
+      out.set(data.subarray(offset, offset + size), q + 5);
+      q += 5 + size;
+    }
+    // Adler-32, Modulo nur alle 5552 Byte (wie zlib).
+    let a = 1;
+    let b = 0;
+    for (let i = 0; i < raw; ) {
+      const end = Math.min(raw, i + 5552);
+      for (; i < end; i++) {
+        a += data[i];
+        b += a;
       }
+      a %= 65521;
+      b %= 65521;
     }
     view.setUint32(q, ((b << 16) | a) >>> 0);
   });
@@ -79,22 +83,32 @@ function encodePng(rgb, width, height) {
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+const CODES = Uint8Array.from(ALPHABET, (c) => c.charCodeAt(0));
+
 function base64(bytes) {
-  const parts = [];
-  let chunk = "";
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n = (bytes[i] << 16) | ((bytes[i + 1] || 0) << 8) | (bytes[i + 2] || 0);
-    chunk +=
-      ALPHABET[(n >> 18) & 63] +
-      ALPHABET[(n >> 12) & 63] +
-      (i + 1 < bytes.length ? ALPHABET[(n >> 6) & 63] : "=") +
-      (i + 2 < bytes.length ? ALPHABET[n & 63] : "=");
-    if (chunk.length > 65536) {
-      parts.push(chunk);
-      chunk = "";
-    }
+  const length = bytes.length;
+  const out = new Uint8Array(Math.ceil(length / 3) * 4);
+  let o = 0;
+  let i = 0;
+  for (; i + 2 < length; i += 3) {
+    const n = (bytes[i] << 16) | (bytes[i + 1] << 8) | bytes[i + 2];
+    out[o++] = CODES[(n >> 18) & 63];
+    out[o++] = CODES[(n >> 12) & 63];
+    out[o++] = CODES[(n >> 6) & 63];
+    out[o++] = CODES[n & 63];
   }
-  parts.push(chunk);
+  if (i < length) {
+    const n = (bytes[i] << 16) | ((i + 1 < length ? bytes[i + 1] : 0) << 8);
+    out[o++] = CODES[(n >> 18) & 63];
+    out[o++] = CODES[(n >> 12) & 63];
+    out[o++] = i + 1 < length ? CODES[(n >> 6) & 63] : 61; // "="
+    out[o++] = 61;
+  }
+  // In Stücken in einen String wandeln (große apply-Aufrufe sprengen den Stack).
+  const parts = [];
+  for (let k = 0; k < out.length; k += 32768) {
+    parts.push(String.fromCharCode.apply(null, out.subarray(k, k + 32768)));
+  }
   return parts.join("");
 }
 

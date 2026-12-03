@@ -1267,25 +1267,32 @@ async function runDialogPreview(draft = false) {
   } else {
     const zoom = Number(dlg.zoom);
     const full = fullSize();
-    const regionWidth = Math.min(full.width, Math.floor(paneWidth / zoom));
-    const regionHeight = Math.min(full.height, Math.floor(paneHeight / zoom));
+    // Bildschirmskalierung (z. B. 150 %): 100 % = ein Bildpixel je Bildschirmpixel.
+    const dpr = Math.max(1, Number(typeof window !== "undefined" && window.devicePixelRatio) || 1);
+    const regionWidth = Math.min(full.width, Math.floor((paneWidth * dpr) / zoom));
+    const regionHeight = Math.min(full.height, Math.floor((paneHeight * dpr) / zoom));
     const center = dlg.center || { x: full.width / 2, y: full.height / 2 };
     const x0 = Math.round(Math.min(full.width - regionWidth, Math.max(0, center.x - regionWidth / 2)));
     const y0 = Math.round(Math.min(full.height - regionHeight, Math.max(0, center.y - regionHeight / 2)));
     const trapPx = (s.trapMm / 25.4) * dlg.fit.resolution;
     const pad = Math.ceil(Math.max(16, s.smoothSize * 2, trapPx * 1.5 + 4));
     const crop = await readCrop(x0, y0, regionWidth, regionHeight, pad);
-    const dots = s.mode !== "halftone" || s.halftoneOutput === "dots";
+    // Simulation: immer echte Punkte. Einzelner Film: wie exportiert
+    // (bei Ausgabe "Graustufen" also die Deckung, gerastert wird im RIP).
+    const dots = s.mode !== "halftone" || s.halftoneOutput === "dots" || film === null;
     const result = separate(crop, previewJob(crop, { scale: 1, dots, draft }));
     const raw = film === null ? result.simulation : maskToRgb(result.masks[film]);
     const zoomed = cutAndZoom(raw, crop.width, crop.inner, zoom);
     rgb = zoomed.rgb;
-    width = displayWidth = zoomed.width;
-    height = displayHeight = zoomed.height;
+    width = zoomed.width;
+    height = zoomed.height;
+    displayWidth = Math.round(width / dpr);
+    displayHeight = Math.round(height / dpr);
     dlg.display = { mode: "zoom", x0, y0, regionWidth, regionHeight };
   }
 
-  img.src = await ps.toDataUrl(rgb, width, height);
+  const lossless = dlg.zoom !== "fit" || (s.mode === "halftone" && s.previewView === "dots");
+  img.src = await ps.toDataUrl(rgb, width, height, { lossless });
   img.style.width = `${displayWidth}px`;
   img.style.height = `${displayHeight}px`;
   renderStates();
