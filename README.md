@@ -96,6 +96,20 @@ assignment are tested against the Python app. Some parts are improved:
 - **Smoothing and trapping** are scaled to the preview size, so preview and
   result match.
 
+## Installation
+
+Requires Photoshop 2024 (version 25) or later.
+
+1. Download the `.ccx` file from the
+   [latest release](https://github.com/jasperp92/screenprint-separator-ps/releases).
+2. Double-click it. The Creative Cloud desktop app installs the plugin. It may
+   warn that the plugin does not come from the Adobe marketplace; confirm to
+   install.
+3. In Photoshop, open **Plugins → Screenprint Separator**.
+
+To uninstall, use **Plugins → Manage Plugins** in Photoshop or the Creative
+Cloud app.
+
 ## Loading the plugin in Photoshop (development)
 
 Requires Photoshop 2024 (version 25) or later.
@@ -133,6 +147,7 @@ This includes a completeness check of the translations and a smoke test
 (`test/ui-smoke.js`) that opens the settings window without Photoshop in both
 languages and clicks through all tabs.
 
+`npm run package` builds the `.ccx` from the last commit.
 `test/make_golden.py` regenerates the reference data from the Python app.
 `scripts/make-readme-images.js` regenerates the images in `docs/images` from
 `docs/images/source.png` with the plugin's own separation code.

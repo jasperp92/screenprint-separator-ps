@@ -5,6 +5,7 @@
   "license": "MIT",
   "description": "Photoshop-Plugin (UXP) für Siebdruck-Farbauszüge",
   "scripts": {
-    "test": "node --test && node test/ui-smoke.js de_DE"
+    "test": "node --test && node test/ui-smoke.js de_DE",
+    "package": "node scripts/package.js"
   }
 }
