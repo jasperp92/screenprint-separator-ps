@@ -22,6 +22,15 @@ function activeDocument() {
   return doc;
 }
 
+function activeDocumentId() {
+  try {
+    const doc = app.activeDocument;
+    return doc ? doc.id : null;
+  } catch (error) {
+    return null;
+  }
+}
+
 function findDocument(id) {
   return Array.from(app.documents).find((doc) => doc.id === id) || null;
 }
@@ -40,15 +49,23 @@ function isInsideSeparation(layer) {
   return false;
 }
 
-/** Aktive Ebene als Quelle (nicht die Separationsgruppe selbst). */
-function currentSourceCandidate() {
+/**
+ * Quelle aus dem aktiven Dokument.
+ * mode "composite": alle sichtbaren Ebenen ohne die Separationsgruppe
+ * (Masken, Filter und Einstellungsebenen wirken mit).
+ * mode "layer": nur die Pixel der aktiven Ebene (nicht die Separationsgruppe).
+ */
+function currentSourceCandidate(mode = "composite") {
   const doc = activeDocument();
+  if (mode === "composite") {
+    return { kind: "composite", docId: doc.id, layerName: t("All visible layers"), docName: doc.title };
+  }
   const layer = doc.activeLayers[0];
   if (!layer) throw new Error(t("Please select an image layer."));
   if (isInsideSeparation(layer)) {
     throw new Error(t("Please select the image layer, not the separation group."));
   }
-  return { docId: doc.id, layerId: layer.id, layerName: layer.name, docName: doc.title };
+  return { kind: "layer", docId: doc.id, layerId: layer.id, layerName: layer.name, docName: doc.title };
 }
 
 /**
@@ -59,23 +76,37 @@ async function readSource(source, maxSize = 0) {
   return modal(t("Read source"), async () => {
     const doc = findDocument(source.docId);
     if (!doc) throw new Error(t("The source document is no longer open."));
-    const layer = findLayer(doc.layers, source.layerId);
-    if (!layer) throw new Error(t("The source layer no longer exists."));
-    const b = layer.bounds;
-    const fullWidth = Math.round(b.right - b.left);
-    const fullHeight = Math.round(b.bottom - b.top);
-    if (fullWidth <= 0 || fullHeight <= 0) throw new Error(t("The source layer is empty."));
+    const composite = source.kind === "composite";
+    let layer = null;
+    let fullWidth = Math.round(doc.width);
+    let fullHeight = Math.round(doc.height);
+    if (!composite) {
+      layer = findLayer(doc.layers, source.layerId);
+      if (!layer) throw new Error(t("The source layer no longer exists."));
+      const b = layer.bounds;
+      fullWidth = Math.round(b.right - b.left);
+      fullHeight = Math.round(b.bottom - b.top);
+      if (fullWidth <= 0 || fullHeight <= 0) throw new Error(t("The source layer is empty."));
+    }
     const options = {
       documentID: doc.id,
-      layerID: layer.id,
       colorSpace: "RGB",
       colorProfile: SRGB,
       componentSize: 8,
     };
+    if (layer) options.layerID = layer.id; // ohne layerID: Gesamtbild des Dokuments
     if (maxSize && Math.max(fullWidth, fullHeight) > maxSize) {
       options.targetSize = fullWidth >= fullHeight ? { width: maxSize } : { height: maxSize };
     }
-    const result = await imaging.getPixels(options);
+    // Gesamtbild: die Separationsgruppe zum Lesen kurz ausblenden.
+    const hidden = composite ? topLevelGroups(doc).filter((group) => group.visible) : [];
+    let result;
+    try {
+      for (const group of hidden) group.visible = false;
+      result = await imaging.getPixels(options);
+    } finally {
+      for (const group of hidden) group.visible = true;
+    }
     const image = result.imageData;
     try {
       const pixels = await image.getData({ chunky: true });
@@ -95,7 +126,7 @@ async function readSource(source, maxSize = 0) {
         resolution,
         docWidth: Math.round(doc.width),
         docHeight: Math.round(doc.height),
-        layerName: layer.name,
+        layerName: layer ? layer.name : source.layerName,
       };
     } finally {
       image.dispose();
@@ -225,7 +256,8 @@ async function createLayers(executionContext, { source, src, result, model, inkN
   });
   try {
     for (const group of topLevelGroups(doc)) group.delete();
-    await selectLayer(source.layerId);
+    // Gesamtbild: Gruppe ganz oben; Einzelebene: direkt über der Quelle.
+    await selectLayer(source.kind === "composite" ? doc.layers[0].id : source.layerId);
     const group = await doc.createLayerGroup({ name: GROUP_NAME });
 
     const paper = await makeFillLayer(t("Paper"), model.paper);
@@ -378,6 +410,7 @@ function onDocumentChange(callback) {
 
 module.exports = {
   modal,
+  activeDocumentId,
   currentSourceCandidate,
   readSource,
   toDataUrl,

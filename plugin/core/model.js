@@ -104,6 +104,7 @@ function defaultState() {
       preserveSolid: false,
       previewSize: 1200,
       autoRefresh: true,
+      sourceMode: "composite", // "composite" = alle sichtbaren Ebenen ohne Separation, "layer" = ausgewählte Ebene
       filmMirror: false,
       language: "auto", // "auto" = Sprache von Photoshop
     },
@@ -117,6 +118,7 @@ function normalizeState(saved) {
   if (!saved || typeof saved !== "object") return base;
   const settings = { ...base.settings, ...(saved.settings || {}) };
   if (![800, 1200, 1600].includes(settings.previewSize)) settings.previewSize = 1200;
+  if (!["composite", "layer"].includes(settings.sourceMode)) settings.sourceMode = "composite";
   return {
     ...base,
     ...saved,

@@ -5,7 +5,7 @@ const core = require("./core/model.js");
 const { separate, stateShares } = require("./core/separate.js");
 const { mixedStates } = require("./core/palette.js");
 const { rgbToHex, rgbToLab } = require("./core/color.js");
-const { cropSource, cutAndZoom, maskToRgb } = require("./core/view.js");
+const { cropSource, cutAndZoom, maskToRgb, halveSource } = require("./core/view.js");
 const i18n = require("./i18n.js");
 
 const { t } = i18n;
@@ -20,7 +20,7 @@ let state = loadState();
 i18n.setLocale(state.settings.language);
 let library = core.makeLibrary(state.userLibrary);
 let libraryVersion = 0;
-let source = null; // { docId, layerId, layerName }
+let source = null; // { kind: "composite" | "layer", docId, layerId?, layerName, docName }
 let thumbSource = null; // kleine Quelle für das Panel
 let busy = false;
 let ignoreEventsUntil = 0;
@@ -85,7 +85,7 @@ function change(fn, { rebuild = true } = {}) {
   saveState();
   if (rebuild) render();
   else renderStates();
-  schedulePreview();
+  schedulePreview(60, { draft: true });
 }
 
 function setStatus(text, isError = false) {
@@ -101,6 +101,9 @@ function errorText(error) {
 // ---------- Erklärungen (Texte aus der Standalone-App, übersetzt über i18n) ----------
 
 const INFO = {
+  get sourceMode() {
+    return t("“All visible layers” separates what you see: masks, filters and adjustment layers are included, the “Separation” group is left out. “Selected layer” uses only the pixels of one layer, without its mask.");
+  },
   get opacity() {
     return t("Mixes this ink with the color underneath, starting from the background. 50% gives equal parts. The value only applies in automatic mode; library and Lab measurements stay unchanged. In Photoshop it becomes the opacity of the color layer.");
   },
@@ -1045,9 +1048,42 @@ function renderDialog() {
 }
 
 function renderPanel() {
-  $("source").textContent = source
-    ? t("Source: {name}", { name: source.layerName })
-    : t("No source: select an image layer and click “Active layer”.");
+  const composite = state.settings.sourceMode === "composite";
+  const modeRow = $("source-mode");
+  clear(modeRow);
+  modeRow.appendChild(
+    row(
+      { text: t("Source"), info: INFO.sourceMode },
+      select(
+        [
+          ["composite", t("All visible layers (without separation)")],
+          ["layer", t("Selected layer")],
+        ],
+        state.settings.sourceMode,
+        (value) => {
+          state.settings.sourceMode = value;
+          saveState();
+          source = null;
+          thumbSource = null;
+          pickSource();
+        },
+      ),
+    ),
+  );
+  // Gesamtbild folgt dem aktiven Dokument von selbst; der Button ist nur für
+  // die Einzelebene nötig, ↻ nur ohne automatische Aktualisierung.
+  $("pick-source").textContent = t("Active layer");
+  $("pick-source").style.display = composite ? "none" : "";
+  $("refresh").style.display = state.settings.autoRefresh ? "none" : "";
+  if (!source) {
+    $("source").textContent = composite
+      ? t("No document open.")
+      : t("No source: select an image layer and click “Active layer”.");
+  } else if (source.kind === "composite") {
+    $("source").textContent = t("Document: {doc}", { doc: source.docName });
+  } else {
+    $("source").textContent = t("Source: {name}", { name: source.layerName });
+  }
   const list = $("inks-summary");
   clear(list);
   let model = null;
@@ -1090,41 +1126,54 @@ function render() {
 
 // ---------- Vorschau ----------
 
-function schedulePreview(delay = 120) {
+/**
+ * Vorschau neu rechnen. draft: zuerst eine Schnellvorschau (halbe Größe, grobe
+ * Farbtabelle), damit Regler sofort reagieren; kurz nach der letzten Änderung
+ * folgt die genaue Vorschau.
+ */
+const EXACT_AFTER_MS = 500;
+
+function schedulePreview(delay = 120, { draft = false } = {}) {
   clearTimeout(timers.preview);
-  timers.preview = setTimeout(runPreview, delay);
+  clearTimeout(timers.exact);
+  const useDraft = draft && dlg.open;
+  timers.preview = setTimeout(() => runPreview(useDraft), delay);
+  if (useDraft) timers.exact = setTimeout(() => runPreview(false), delay + EXACT_AFTER_MS);
 }
 
 let previewRunning = false;
-let previewAgain = false;
+let previewAgain = null; // null = nichts offen, sonst: nächster Lauf als Schnellvorschau?
 
-async function runPreview() {
+async function runPreview(draft = false) {
   if (previewRunning) {
-    previewAgain = true;
+    previewAgain = previewAgain === null ? draft : previewAgain && draft;
     return;
   }
   previewRunning = true;
   try {
-    if (dlg.open) await runDialogPreview();
+    if (dlg.open) await runDialogPreview(draft);
     else await runThumbPreview();
   } catch (error) {
     setStatus(t("Preview: {error}", { error: errorText(error) }), true);
   } finally {
     previewRunning = false;
-    if (previewAgain) {
-      previewAgain = false;
-      schedulePreview(0);
+    if (previewAgain !== null) {
+      const again = previewAgain;
+      previewAgain = null;
+      clearTimeout(timers.preview);
+      timers.preview = setTimeout(() => runPreview(again), 0);
     }
   }
 }
 
-function previewJob(src, { scale, dots }) {
+function previewJob(src, { scale, dots, draft = false }) {
   const s = state.settings;
   return {
     ...getModel(),
     settings: s,
     dpi: (dlg.full || src).resolution * scale,
     scale,
+    draft,
     halftoneView: s.mode === "halftone" && !dots ? "blend" : "dots",
   };
 }
@@ -1165,8 +1214,9 @@ function layoutDialog() {
   return { paneWidth, paneHeight };
 }
 
-async function runDialogPreview() {
-  const { full, fit } = dlg;
+async function runDialogPreview(draft = false) {
+  const { full } = dlg;
+  const fit = draft ? dlg.fitHalf : dlg.fit;
   if (!full || !fit) return;
   const started = Date.now();
   const { paneWidth, paneHeight } = layoutDialog();
@@ -1180,7 +1230,7 @@ async function runDialogPreview() {
   let displayHeight;
 
   if (dlg.zoom === "fit") {
-    const result = separate(fit, previewJob(fit, { scale: fit.scale, dots: s.previewView === "dots" }));
+    const result = separate(fit, previewJob(fit, { scale: fit.scale, dots: s.previewView === "dots", draft }));
     const binary = !(s.mode === "halftone" && s.previewView !== "dots");
     dlg.shares = stateShares(result.masks, fit.width * fit.height, getModel().palette, binary);
     rgb = film === null ? result.simulation : maskToRgb(result.masks[film]);
@@ -1201,7 +1251,7 @@ async function runDialogPreview() {
     const pad = Math.ceil(Math.max(16, s.smoothSize * 2, trapPx * 1.5 + 4));
     const crop = cropSource(full, x0, y0, regionWidth, regionHeight, pad);
     const dots = s.mode !== "halftone" || s.halftoneOutput === "dots";
-    const result = separate(crop, previewJob(crop, { scale: 1, dots }));
+    const result = separate(crop, previewJob(crop, { scale: 1, dots, draft }));
     const raw = film === null ? result.simulation : maskToRgb(result.masks[film]);
     const zoomed = cutAndZoom(raw, crop.width, crop.inner, zoom);
     rgb = zoomed.rgb;
@@ -1217,7 +1267,7 @@ async function runDialogPreview() {
   setStatus(
     [
       dlg.zoom === "fit" ? t("Fit") : i18n.percent(Number(dlg.zoom) * 100),
-      `${Date.now() - started} ms`,
+      draft ? t("Quick preview") : `${Date.now() - started} ms`,
       dlg.zoom === "fit" ? t("Click the image to zoom to 100%") : t("Click to move the view"),
     ].join(" · "),
   );
@@ -1247,18 +1297,42 @@ function onPreviewClick(event) {
 
 async function pickSource() {
   try {
-    source = ps.currentSourceCandidate();
-    await reloadThumb();
+    if (state.settings.sourceMode === "composite" && ps.activeDocumentId() === null) {
+      // Kein Dokument offen: kein Fehler, das Panel zeigt es an.
+      source = null;
+      thumbSource = null;
+      clear($("thumb"));
+    } else {
+      source = ps.currentSourceCandidate(state.settings.sourceMode);
+      await reloadThumb();
+    }
   } catch (error) {
     setStatus(errorText(error), true);
   }
   renderPanel();
 }
 
+/** Nach Änderungen im Dokument: dem aktiven Dokument folgen, Vorschau neu lesen. */
+async function onDocumentChanged() {
+  if (dlg.open || busy) return;
+  if (state.settings.sourceMode === "composite") {
+    const id = ps.activeDocumentId();
+    if (!source || source.docId !== id) {
+      await pickSource();
+      return;
+    }
+  }
+  if (state.settings.autoRefresh && source) await reloadThumb();
+}
+
 async function reloadThumb() {
   if (!source) return;
   try {
+    // Aus- und Einblenden der Gruppe löst Ereignisse aus: nicht gleich erneut lesen.
+    const composite = source.kind === "composite";
+    if (composite) ignoreEventsUntil = Date.now() + 5000;
     thumbSource = await ps.readSource(source, THUMB_SIZE);
+    if (composite) ignoreEventsUntil = Date.now() + 1000;
     schedulePreview(0);
   } catch (error) {
     thumbSource = null;
@@ -1277,9 +1351,11 @@ async function openDialog() {
   try {
     dlg.full = await ps.readSource(source, 0);
     dlg.fit = await ps.readSource(source, state.settings.previewSize);
+    dlg.fitHalf = halveSource(dlg.fit);
+    if (source.kind === "composite") ignoreEventsUntil = Date.now() + 1000;
   } catch (error) {
     setStatus(errorText(error), true);
-    dlg.full = dlg.fit = null;
+    dlg.full = dlg.fit = dlg.fitHalf = null;
     busy = false;
     return;
   }
@@ -1311,7 +1387,7 @@ async function openDialog() {
     schedulePreview(50);
     result = await closed;
     // Photoshops Farbwähler schließt das Fenster gelegentlich mit "Abbrechen".
-    const pickerGlitch = result !== "ok" && result !== "cancel" && Date.now() - dlg.lastPickerAt < 3000;
+    const pickerGlitch = !["ok", "save", "cancel"].includes(result) && Date.now() - dlg.lastPickerAt < 3000;
     if (!pickerGlitch) break;
     renderDialog();
   }
@@ -1319,13 +1395,16 @@ async function openDialog() {
   dlg.open = false;
   if (result === "ok") {
     await createLayers(dlg.full);
+  } else if (result === "save") {
+    saveState();
+    setStatus(t("Settings saved. “Update layers” applies them."));
   } else {
     state = core.normalizeState(JSON.parse(snapshot));
     library = core.makeLibrary(state.userLibrary);
     libraryVersion++;
     saveState();
   }
-  dlg.full = dlg.fit = null;
+  dlg.full = dlg.fit = dlg.fitHalf = null;
   renderPanel();
   schedulePreview(0);
 }
@@ -1391,7 +1470,6 @@ async function exportFilms() {
 
 /** Texte, die fest in index.html stehen, in der aktuellen Sprache setzen. */
 function applyStaticTexts() {
-  $("pick-source").textContent = t("Active layer");
   $("refresh").setAttribute("title", t("Reload"));
   $("open-dialog").textContent = t("Separation settings …");
   $("create").textContent = t("Update layers");
@@ -1402,6 +1480,8 @@ function applyStaticTexts() {
   $("lbl-view").textContent = t("View");
   $("lbl-zoom").textContent = t("Zoom");
   $("dlg-cancel").textContent = t("Cancel");
+  $("dlg-save").textContent = t("Save");
+  $("dlg-save").setAttribute("title", t("Keep the settings without creating layers"));
   $("dlg-ok").textContent = t("Create layers");
 }
 
@@ -1413,13 +1493,14 @@ $("open-dialog").addEventListener("click", openDialog);
 $("create").addEventListener("click", () => createLayers(null));
 $("export").addEventListener("click", exportFilms);
 $("dlg-ok").addEventListener("click", () => $("dlg").close("ok"));
+$("dlg-save").addEventListener("click", () => $("dlg").close("save"));
 $("dlg-cancel").addEventListener("click", () => $("dlg").close("cancel"));
 $("dlg-img").addEventListener("click", onPreviewClick);
 
 ps.onDocumentChange(() => {
-  if (dlg.open || !state.settings.autoRefresh || !source || busy || Date.now() < ignoreEventsUntil) return;
+  if (dlg.open || busy || Date.now() < ignoreEventsUntil) return;
   clearTimeout(timers.refresh);
-  timers.refresh = setTimeout(reloadThumb, 800);
+  timers.refresh = setTimeout(onDocumentChanged, 800);
 });
 
 renderPanel();

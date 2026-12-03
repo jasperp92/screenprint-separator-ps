@@ -4,6 +4,8 @@ const { rgbToLab, deltaE2000, xyzToLab, linearRgbToXyz } = require("./color.js")
 
 const UNKNOWN = 255;
 const GRID = 33; // Stützstellen pro Kanal für die Raster-Deckungstabelle
+const DRAFT_GRID = 17; // gröbere Tabelle für die Schnellvorschau
+const DRAFT_BITS = 5; // Schnellvorschau Vollton: 32 Stufen je Kanal
 
 function srgbToLinear(v) {
   const c = v / 255;
@@ -132,6 +134,7 @@ class Classifier {
     this.palette = palette;
     this.biases = stateBiases(palette, inkBiases, paperBias, overprintBiases);
     this.cache = null; // exakte Zuordnung je 24-Bit-Farbe, lazy
+    this.draftCache = null; // grobe Zuordnung je 15-Bit-Farbe (Schnellvorschau), lazy
     this.coverageTables = new Map();
     this.neutralRamp = this.findNeutralRamp();
   }
@@ -156,8 +159,11 @@ class Classifier {
    * Vollton: jeder Pixel bekommt den nächstgelegenen Zustand (ΔE00 − Bias).
    * Exakt je Farbe statt über eine grobe Tabelle; Ergebnisse werden je
    * 24-Bit-Farbe zwischengespeichert. Transparente Pixel = Papier.
+   * draft: Schnellvorschau über eine grobe Tabelle (32 Stufen je Kanal, wie
+   * die Python-App), solange Regler bewegt werden.
    */
-  classify(pixels, count, components) {
+  classify(pixels, count, components, draft = false) {
+    if (draft) return this.classifyDraft(pixels, count, components);
     if (!this.cache) this.cache = new Uint8Array(1 << 24).fill(UNKNOWN);
     const cache = this.cache;
     const out = new Uint8Array(count);
@@ -167,6 +173,28 @@ class Classifier {
       let state = cache[key];
       if (state === UNKNOWN) {
         state = this.classifyColor(pixels[o], pixels[o + 1], pixels[o + 2]);
+        cache[key] = state;
+      }
+      out[p] = state;
+    }
+    return out;
+  }
+
+  classifyDraft(pixels, count, components) {
+    const shift = 8 - DRAFT_BITS;
+    const half = 1 << (shift - 1);
+    if (!this.draftCache) this.draftCache = new Uint8Array(1 << (3 * DRAFT_BITS)).fill(UNKNOWN);
+    const cache = this.draftCache;
+    const out = new Uint8Array(count);
+    for (let p = 0, o = 0; p < count; p++, o += components) {
+      if (components === 4 && pixels[o + 3] < 128) continue;
+      const r = pixels[o] >> shift;
+      const g = pixels[o + 1] >> shift;
+      const b = pixels[o + 2] >> shift;
+      const key = (r << (2 * DRAFT_BITS)) | (g << DRAFT_BITS) | b;
+      let state = cache[key];
+      if (state === UNKNOWN) {
+        state = this.classifyColor((r << shift) + half, (g << shift) + half, (b << shift) + half);
         cache[key] = state;
       }
       out[p] = state;
@@ -237,23 +265,23 @@ class Classifier {
    *    Neugebauer-Lösung, damit Mischtöne im Druck stimmen.
    * 3. Neutrale Töne über die neutrale Achse.
    */
-  coverageTable(softness, refine) {
-    const key = `${softness}|${refine}`;
+  coverageTable(softness, refine, grid = GRID) {
+    const key = `${softness}|${refine}|${grid}`;
     if (this.coverageTables.has(key)) return this.coverageTables.get(key);
     const palette = this.palette;
     const n = palette.inkCount;
     const states = palette.lab.length;
     const neighbors = Math.min(4, states);
     const power = 1 + 2 / Math.max(0.1, softness);
-    const table = new Float32Array(GRID * GRID * GRID * n);
+    const table = new Float32Array(grid * grid * grid * n);
     const distances = new Float64Array(states);
     const sorted = new Float64Array(states);
     const coverage = new Array(n);
     let offset = 0;
-    for (let ri = 0; ri < GRID; ri++) {
-      for (let gi = 0; gi < GRID; gi++) {
-        for (let bi = 0; bi < GRID; bi++, offset += n) {
-          const rgb = [(ri * 255) / (GRID - 1), (gi * 255) / (GRID - 1), (bi * 255) / (GRID - 1)];
+    for (let ri = 0; ri < grid; ri++) {
+      for (let gi = 0; gi < grid; gi++) {
+        for (let bi = 0; bi < grid; bi++, offset += n) {
+          const rgb = [(ri * 255) / (grid - 1), (gi * 255) / (grid - 1), (bi * 255) / (grid - 1)];
           const lab = rgbFloatToLab(rgb[0], rgb[1], rgb[2]);
           for (let s = 0; s < states; s++) {
             const t = palette.lab[s];
@@ -290,21 +318,22 @@ class Classifier {
    * interpoliert (vermeidet Stufen in Verläufen). Liefert ein Array von n
    * Uint8Arrays.
    */
-  coverages(pixels, count, components, softness, refine) {
-    const table = this.coverageTable(softness, refine);
+  coverages(pixels, count, components, softness, refine, draft = false) {
+    const grid = draft ? DRAFT_GRID : GRID;
+    const table = this.coverageTable(softness, refine, grid);
     const n = this.palette.inkCount;
     const out = [];
     for (let i = 0; i < n; i++) out.push(new Uint8Array(count));
     const index = new Int32Array(256);
     const frac = new Float32Array(256);
     for (let v = 0; v < 256; v++) {
-      const f = (v * (GRID - 1)) / 255;
-      const i0 = Math.min(GRID - 2, Math.floor(f));
+      const f = (v * (grid - 1)) / 255;
+      const i0 = Math.min(grid - 2, Math.floor(f));
       index[v] = i0;
       frac[v] = f - i0;
     }
-    const sR = GRID * GRID * n;
-    const sG = GRID * n;
+    const sR = grid * grid * n;
+    const sG = grid * n;
     const acc = new Float32Array(n);
     for (let p = 0, o = 0; p < count; p++, o += components) {
       if (components === 4 && pixels[o + 3] < 128) continue;

@@ -23,14 +23,25 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
 
 1. Prepare the image in Photoshop. The **document resolution is the film
    resolution** (for AM halftones e.g. 600–1200 ppi at print size).
-2. Select the image layer and click **Active layer** in the panel.
+2. Choose the **Source** in the panel:
+   - **All visible layers (without separation)** (default): separates what you
+     see, including layer masks, filters and adjustment layers. The
+     “Separation” group is hidden while the image is read. The source follows
+     the active document automatically.
+   - **Selected layer**: only the pixels of one layer, without its mask. Select
+     the layer and click **Active layer**.
+
+   The panel preview follows changes to the source automatically (Options →
+   “Update panel preview when the document changes”). The layers only change
+   when you click **Update layers**.
 3. **Separation settings …** opens a large window (similar to Camera Raw):
    - Left: the preview. It shows the simulation or single films, either fitted
      to the window or zoomed to 100–400 % with real halftone dots. Clicking the
      image zooms in or moves the view.
    - Right: all settings for paper, inks, overprint colors, halftone, smoothing
      and trapping.
-   - **Cancel** discards the changes.
+   - **Cancel** discards the changes. **Save** keeps them without creating
+     layers; **Update layers** in the panel applies them later.
 4. **Create layers** (in the window) or **Update layers** (in the panel, with
    the last settings) creates a group “Separation” with:
    - “Paper” (fill layer) at the bottom.
@@ -95,6 +106,9 @@ assignment are tested against the Python app. Some parts are improved:
   halftone without moiré; “Halftone dots” shows the real dots.
 - **Smoothing and trapping** are scaled to the preview size, so preview and
   result match.
+- **Quick preview**: while settings change, the window first shows a fast
+  draft (half size, coarse color table); the exact preview follows half a
+  second after the last change.
 
 ## Installation
 

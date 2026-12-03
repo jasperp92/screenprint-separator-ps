@@ -87,9 +87,9 @@ const uiLocale = process.argv[2] || "en_US";
 const byId = {};
 const documentListeners = { mouseup: [], mousemove: [] };
 const ids = [
-  "source", "pick-source", "refresh", "thumb", "states", "inks-summary", "open-dialog", "create",
+  "source-mode", "source", "pick-source", "refresh", "thumb", "states", "inks-summary", "open-dialog", "create",
   "export", "status", "panel-hint", "lbl-view", "lbl-zoom", "dlg", "dlg-root", "dlg-view", "dlg-zoom", "dlg-pane", "dlg-img",
-  "dlg-states", "dlg-status", "dlg-tabs", "dlg-settings", "dlg-cancel", "dlg-ok",
+  "dlg-states", "dlg-status", "dlg-tabs", "dlg-settings", "dlg-cancel", "dlg-save", "dlg-ok",
 ];
 for (const id of ids) byId[id] = new Element("div");
 let dialogResolve;
@@ -192,9 +192,31 @@ const tick = () => new Promise((r) => setTimeout(r, 400));
   zoom.dispatch("change", { target: { selectedIndex: 1 } });
   await tick();
   const status = byId["dlg-status"].textContent || byId.status.textContent;
+  // Abbrechen verwirft eine Änderung, Speichern behält sie ohne Ebenen.
   byId["dlg-cancel"].dispatch("click");
   await tick();
-  console.log("Status:", status);
+  const saved = JSON.stringify(store);
+  const changeSlider = () => {
+    const input = byId["dlg-settings"].querySelector("input");
+    input.value = String(Number(input.value || 0) + Number(input.attributes.step || 1));
+    input.dispatch("change");
+  };
+  byId["open-dialog"].dispatch("click");
+  await tick();
+  changeSlider();
+  byId["dlg-cancel"].dispatch("click");
+  await tick();
+  if (JSON.stringify(store) !== saved) errors.push(new Error("Abbrechen hat Einstellungen behalten"));
+  byId["open-dialog"].dispatch("click");
+  await tick();
+  changeSlider();
+  let layersCreated = false;
+  psStub.core.executeAsModal = () => (layersCreated = true);
+  byId["dlg-save"].dispatch("click");
+  await tick();
+  if (JSON.stringify(store) === saved) errors.push(new Error("Speichern hat Einstellungen nicht behalten"));
+  if (layersCreated) errors.push(new Error("Speichern hat Ebenen erzeugt"));
+  console.log("Status:", status, "|", byId.status.textContent);
   if (errors.length) {
     for (const e of errors) console.error("FEHLER:", e && e.stack ? e.stack : e);
     process.exit(1);

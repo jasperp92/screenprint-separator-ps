@@ -13,6 +13,7 @@ const { toneLut, applyLut, rasterize, simulateCoverage } = require("./halftone.j
  *   dpi,    // Pixel pro Zoll in dieser Auflösung
  *   scale,  // Verhältnis zu voller Auflösung (Vorschau < 1); Filter in Pixeln
  *           // werden damit skaliert, damit Vorschau und Ergebnis übereinstimmen
+ *   draft,  // Schnellvorschau: grobe Farbtabellen (nur Vorschau)
  *   halftoneView: "blend" | "dots" | "coverage"
  *      blend    = Mischwirkung (Neugebauer), Masken = Deckung
  *      dots     = echte Rasterpunkte, Masken binär
@@ -33,6 +34,7 @@ function separate(src, job) {
       components,
       settings.softness,
       settings.refine,
+      job.draft,
     );
     const sigma = settings.smoothSize >= 3 ? (settings.smoothSize / 2) * scale : 0;
     const lut = toneLut(settings.gamma, settings.minDot / 100, settings.maxDot / 100);
@@ -56,7 +58,7 @@ function separate(src, job) {
     return { masks, simulation: simulateMasks(masks, count, palette) };
   }
 
-  let indices = classifier.classify(pixels, count, components);
+  let indices = classifier.classify(pixels, count, components, job.draft);
   const size = scaledOddSize(settings.smoothSize, scale);
   if (size >= 3) indices = modeFilter(indices, width, height, size, palette.masks.length);
   const masks = [];

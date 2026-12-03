@@ -60,4 +60,37 @@ function maskToRgb(mask) {
   return rgb;
 }
 
-module.exports = { cropSource, cutAndZoom, maskToRgb };
+/** Halbe Kantenlänge (2×2-Mittel) für die Schnellvorschau; scale/left/top passend. */
+function halveSource(src) {
+  const width = Math.max(1, src.width >> 1);
+  const height = Math.max(1, src.height >> 1);
+  const c = src.components;
+  const pixels = new Uint8Array(width * height * c);
+  for (let y = 0; y < height; y++) {
+    const y0 = Math.min(src.height - 1, 2 * y);
+    const y1 = Math.min(src.height - 1, 2 * y + 1);
+    for (let x = 0; x < width; x++) {
+      const x0 = Math.min(src.width - 1, 2 * x);
+      const x1 = Math.min(src.width - 1, 2 * x + 1);
+      const a = (y0 * src.width + x0) * c;
+      const b = (y0 * src.width + x1) * c;
+      const d = (y1 * src.width + x0) * c;
+      const e = (y1 * src.width + x1) * c;
+      const o = (y * width + x) * c;
+      for (let k = 0; k < c; k++) {
+        pixels[o + k] = (src.pixels[a + k] + src.pixels[b + k] + src.pixels[d + k] + src.pixels[e + k] + 2) >> 2;
+      }
+    }
+  }
+  return {
+    ...src,
+    pixels,
+    width,
+    height,
+    left: Math.round((src.left || 0) / 2),
+    top: Math.round((src.top || 0) / 2),
+    scale: (src.scale || 1) * (width / src.width),
+  };
+}
+
+module.exports = { cropSource, cutAndZoom, maskToRgb, halveSource };
