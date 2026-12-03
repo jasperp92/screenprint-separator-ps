@@ -20,6 +20,17 @@ module.exports = {
   "“All visible layers” separates what you see: masks, filters and adjustment layers are included, the “Separation” group is left out. “Selected layer” uses only the pixels of one layer, without its mask.":
     "„Alle sichtbaren Ebenen“ separiert, was du siehst: Masken, Filter und Einstellungsebenen wirken mit, die Gruppe „Separation“ bleibt außen vor. „Ausgewählte Ebene“ nimmt nur die Pixel einer Ebene, ohne ihre Maske.",
   "Quick preview": "Schnellvorschau",
+  "Output": "Ausgabe",
+  "Layer group": "Ebenengruppe",
+  "Spot channels": "Volltonfarbkanäle",
+  "Create spot channels": "Volltonfarbkanäle erzeugen",
+  "Replaces existing spot channels of the separation.": "Ersetzt vorhandene Volltonfarbkanäle der Separation.",
+  "Creating spot channels …": "Erzeuge Volltonfarbkanäle …",
+  "Spot channels created ({w}×{h} px, {s} s).": "Volltonfarbkanäle erzeugt ({w}×{h} px, {s} s).",
+  "Could not create spot channel “{name}”.": "Volltonfarbkanal „{name}“ konnte nicht angelegt werden.",
+  "No spot channels of the separation in the active document.": "Keine Volltonfarbkanäle der Separation im aktiven Dokument.",
+  "Layer group: one fill layer with mask per ink, the stack shows the overprints. Spot channels: one spot channel per ink with its color and solidity (= overprint strength), for retouching in the channels and output to the RIP; Photoshop's spot channel preview only approximates the overprint colors.":
+    "Ebenengruppe: je Druckfarbe eine Farbfläche mit Maske, der Stapel zeigt die Mischfarben. Volltonfarbkanäle: je Druckfarbe ein Volltonfarbkanal mit Farbe und Solidität (= Überdruckstärke), zum Retuschieren in den Kanälen und für die Ausgabe an den RIP; Photoshops Kanalvorschau zeigt die Mischfarben nur näherungsweise.",
   "Replaces an existing “Separation” group.": "Ersetzt eine vorhandene Gruppe „Separation“.",
   "Create layers": "Ebenen erzeugen",
   "Source: {name}": "Quelle: {name}",

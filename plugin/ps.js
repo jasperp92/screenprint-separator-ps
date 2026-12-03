@@ -9,6 +9,8 @@ const { pngDataUrl } = require("./core/png.js");
 const { t, allTranslations } = require("./i18n.js");
 
 const GROUP_NAME = "Separation";
+// Farbebenen und Volltonfarbkanäle heißen "<Farbe> <n> · <Name>" (in jeder Sprache).
+const INK_PREFIX = /^[^·]*\d+ · /;
 const SIMULATION_NAME = "Simulation";
 const SRGB = "sRGB IEC61966-2.1";
 
@@ -309,6 +311,115 @@ async function createLayers(executionContext, { source, src, result, model, inkN
   }
 }
 
+// ---------- Volltonfarbkanäle ----------
+
+/** Volltonfarbkanäle der Separation (am Namen erkannt), in Druckreihenfolge. */
+function spotChannels(doc) {
+  return Array.from(doc.channels || []).filter(
+    (channel) => /spot/i.test(String(channel.kind)) && INK_PREFIX.test(channel.name),
+  );
+}
+
+async function setSelectionFromMask(doc, mask, width, height) {
+  const imageData = await imaging.createImageDataFromBuffer(mask, {
+    width,
+    height,
+    components: 1,
+    chunky: false,
+    colorSpace: "Grayscale",
+    colorProfile: "Gray Gamma 2.2",
+  });
+  try {
+    await imaging.putSelection({ documentID: doc.id, imageData, targetBounds: { left: 0, top: 0 } });
+  } finally {
+    imageData.dispose();
+  }
+}
+
+async function deselect() {
+  await action.batchPlay(
+    [{ _obj: "set", _target: [{ _ref: "channel", _property: "selection" }], to: { _enum: "ordinal", _value: "none" } }],
+    {},
+  );
+}
+
+/**
+ * Neuer Volltonfarbkanal; Photoshop füllt ihn mit der aktiven Auswahl
+ * (Auswahl = Deckung der Farbe). solidity 0…100.
+ */
+async function makeSpotChannel(name, color, solidity) {
+  const command = (colorDescriptor) => [
+    { _obj: "make", new: { _obj: "spotColorChannel", name, color: colorDescriptor, opacity: solidity } },
+  ];
+  let result = await action.batchPlay(
+    command({ _obj: "labColor", luminance: color.lab[0], a: color.lab[1], b: color.lab[2] }),
+    {},
+  );
+  if (isError(result)) {
+    const [red, grain, blue] = color.rgb;
+    result = await action.batchPlay(command({ _obj: "RGBColor", red, grain, blue }), {});
+    if (isError(result)) throw new Error(t("Could not create spot channel “{name}”.", { name }));
+  }
+}
+
+/**
+ * Je Druckfarbe ein Volltonfarbkanal (Farbe, Solidität = Überdruckstärke),
+ * in Druckreihenfolge. Ersetzt vorhandene Kanäle der Separation. Ein
+ * Protokollschritt.
+ */
+async function createSpotChannels(executionContext, { source, src, result, model, inkNames, opacities }) {
+  const doc = findDocument(source.docId);
+  if (!doc) throw new Error(t("The source document is no longer open."));
+  const suspension = await executionContext.hostControl.suspendHistory({
+    documentID: doc.id,
+    name: t("Screen print separation"),
+  });
+  try {
+    for (const channel of spotChannels(doc)) channel.remove();
+    for (let i = 0; i < model.inks.length; i++) {
+      await setSelectionFromMask(doc, toDocumentSize(result.masks[i], src), src.docWidth, src.docHeight);
+      const solidity = Math.round(Math.min(1, Math.max(0, opacities[i])) * 100);
+      await makeSpotChannel(t("Ink {n} · {name}", { n: i + 1, name: inkNames[i] }), model.inks[i], solidity);
+      result.masks[i] = null;
+      executionContext.reportProgress({ value: (i + 1) / model.inks.length });
+    }
+    await deselect();
+  } finally {
+    await executionContext.hostControl.resumeHistory(suspension);
+  }
+}
+
+/** Kanal als Auswahl laden und lesen (255 = Farbe). */
+async function readSpotChannel(doc, channel, width, height) {
+  await action.batchPlay(
+    [{ _obj: "set", _target: [{ _ref: "channel", _property: "selection" }], to: { _ref: "channel", _name: channel.name } }],
+    {},
+  );
+  let result;
+  try {
+    result = await imaging.getSelection({
+      documentID: doc.id,
+      sourceBounds: { left: 0, top: 0, right: width, bottom: height },
+    });
+  } catch (error) {
+    return new Uint8Array(width * height); // leerer Kanal: keine Auswahl
+  }
+  const image = result.imageData;
+  try {
+    const data = await image.getData({ chunky: true });
+    return toDocumentSize(data, {
+      left: Math.round(result.sourceBounds.left),
+      top: Math.round(result.sourceBounds.top),
+      width: image.width,
+      height: image.height,
+      docWidth: width,
+      docHeight: height,
+    });
+  } finally {
+    image.dispose();
+  }
+}
+
 function safeName(value) {
   return value.replace(/[^\w\-äöüÄÖÜß ]+/g, "").trim().replace(/\s+/g, "-") || "ink";
 }
@@ -318,11 +429,12 @@ function safeName(value) {
  * 1-Bit-TIFF-Filme. Liest die Masken aus Photoshop, damit Retuschen an den
  * Masken mit exportiert werden.
  */
-async function exportFilms({ mirror }) {
+async function exportFilms({ mirror, from = "layers" }) {
   const folder = await storage.localFileSystem.getFolder();
   if (!folder) return null;
   return modal(t("Export film positives"), async () => {
     const doc = activeDocument();
+    if (from === "spot") return exportSpotChannels(doc, folder, mirror);
     const group = topLevelGroups(doc)[0];
     if (!group) throw new Error(t("No “Separation” group in the active document."));
     // Papierebene in jeder Sprache erkennen (Dokumente aus anderer Sprache).
@@ -358,13 +470,36 @@ async function exportFilms({ mirror }) {
         image.dispose();
       }
       const tiff = encodeFilmTiff(mask, width, height, dpi, { mirror });
-      const name = `${String(i + 1).padStart(2, "0")}_${safeName(layer.name.replace(/^[^·]*\d+ · /, ""))}.tif`;
+      const name = `${String(i + 1).padStart(2, "0")}_${safeName(layer.name.replace(INK_PREFIX, ""))}.tif`;
       const file = await folder.createFile(name, { overwrite: true });
       await file.write(tiff, { format: storage.formats.binary });
       written.push(name);
     }
     return { folder: folder.nativePath || folder.name, files: written };
   });
+}
+
+/** Filmpositive aus den Volltonfarbkanälen (Retuschen inklusive). */
+async function exportSpotChannels(doc, folder, mirror) {
+  const channels = spotChannels(doc);
+  if (!channels.length) throw new Error(t("No spot channels of the separation in the active document."));
+  const width = Math.round(doc.width);
+  const height = Math.round(doc.height);
+  const dpi = Number(doc.resolution) || 300;
+  const written = [];
+  try {
+    for (let i = 0; i < channels.length; i++) {
+      const mask = await readSpotChannel(doc, channels[i], width, height);
+      const tiff = encodeFilmTiff(mask, width, height, dpi, { mirror });
+      const name = `${String(i + 1).padStart(2, "0")}_${safeName(channels[i].name.replace(INK_PREFIX, ""))}.tif`;
+      const file = await folder.createFile(name, { overwrite: true });
+      await file.write(tiff, { format: storage.formats.binary });
+      written.push(name);
+    }
+  } finally {
+    await deselect();
+  }
+  return { folder: folder.nativePath || folder.name, files: written };
 }
 
 /**
@@ -421,6 +556,7 @@ module.exports = {
   readSource,
   toDataUrl,
   createLayers,
+  createSpotChannels,
   exportFilms,
   pickColor,
   pickJsonFile,

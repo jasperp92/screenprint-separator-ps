@@ -59,10 +59,18 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
    *The group for the example: one fill layer per ink with its mask (white =
    ink) and opacity. The simulation stays hidden because the stack already
    shows the overprints exactly.*
-6. Retouch the masks in Photoshop if needed.
+   **Alternative output: spot channels.** Under Options → **Output**, choose
+   **Spot channels** instead of **Layer group**. The button then reads
+   **Create spot channels** and creates one spot channel per ink, in print
+   order, with the ink color and solidity = overprint strength. This suits
+   retouching in the channels and output to a RIP. Photoshop's spot channel
+   preview only approximates the overprint colors; the plugin's preview stays
+   exact. Existing spot channels of the separation are replaced; the layer
+   group is not touched.
+6. Retouch the masks (or spot channels) in Photoshop if needed.
 7. **Export film positives …**: one 1-bit TIFF per ink (ink = black) at document
-   resolution, optionally mirrored. The masks are read back from Photoshop, so
-   retouching is included.
+   resolution, optionally mirrored. The masks (or spot channels, depending on
+   the output) are read back from Photoshop, so retouching is included.
 
    ![Film positives for the four inks](docs/images/films.png)
 

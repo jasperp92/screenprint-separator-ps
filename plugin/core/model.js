@@ -104,6 +104,7 @@ function defaultState() {
       preserveSolid: false,
       previewSize: 1200,
       autoRefresh: true,
+      output: "layers", // "layers" = Ebenengruppe, "spot" = Volltonfarbkanäle
       sourceMode: "composite", // "composite" = alle sichtbaren Ebenen ohne Separation, "layer" = ausgewählte Ebene
       filmMirror: false,
       language: "auto", // "auto" = Sprache von Photoshop
@@ -119,6 +120,7 @@ function normalizeState(saved) {
   const settings = { ...base.settings, ...(saved.settings || {}) };
   if (![800, 1200, 1600].includes(settings.previewSize)) settings.previewSize = 1200;
   if (!["composite", "layer"].includes(settings.sourceMode)) settings.sourceMode = "composite";
+  if (!["layers", "spot"].includes(settings.output)) settings.output = "layers";
   return {
     ...base,
     ...saved,

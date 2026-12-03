@@ -106,6 +106,9 @@ function errorText(error) {
 // ---------- Erklärungen (Texte aus der Standalone-App, übersetzt über i18n) ----------
 
 const INFO = {
+  get output() {
+    return t("Layer group: one fill layer with mask per ink, the stack shows the overprints. Spot channels: one spot channel per ink with its color and solidity (= overprint strength), for retouching in the channels and output to the RIP; Photoshop's spot channel preview only approximates the overprint colors.");
+  },
   get sourceMode() {
     return t("“All visible layers” separates what you see: masks, filters and adjustment layers are included, the “Separation” group is left out. “Selected layer” uses only the pixels of one layer, without its mask.");
   },
@@ -850,6 +853,19 @@ function buildOptions(wrap) {
   wrap.appendChild(
     checkbox(t("Ignore overprint strength for color simulation"), s.preserveSolid, (v) => (s.preserveSolid = v), INFO.preserveSolid),
   );
+  wrap.appendChild(
+    row(
+      { text: t("Output"), info: INFO.output },
+      select(
+        [
+          ["layers", t("Layer group")],
+          ["spot", t("Spot channels")],
+        ],
+        s.output,
+        (value) => change(() => (s.output = value)),
+      ),
+    ),
+  );
   wrap.appendChild(checkbox(t("Export film positives mirrored"), s.filmMirror, (v) => (s.filmMirror = v)));
   wrap.appendChild(
     checkbox(t("Update preview when the document changes"), s.autoRefresh, (v) => (s.autoRefresh = v)),
@@ -997,6 +1013,11 @@ function renderTabs() {
 }
 
 function renderDialog() {
+  $("dlg-ok").textContent = state.settings.output === "spot" ? t("Create spot channels") : t("Create layers");
+  $("dlg-ok").setAttribute(
+    "title",
+    state.settings.output === "spot" ? t("Replaces existing spot channels of the separation.") : t("Replaces an existing “Separation” group."),
+  );
   const el = $("dlg-settings");
   const scroll = el.scrollTop;
   clear(el);
@@ -1376,20 +1397,25 @@ async function createLayers(fullSource) {
       scale: 1,
       halftoneView: s.mode === "halftone" ? s.halftoneOutput : "dots",
     });
-    setStatus(t("Creating layers …"));
+    const spot = s.output === "spot";
+    setStatus(spot ? t("Creating spot channels …") : t("Creating layers …"));
+    const job = {
+      source,
+      src,
+      result,
+      model,
+      inkNames: state.inks.map((ink) => ink.name),
+      opacities: state.inks.map((ink) => ink.opacity),
+    };
     await ps.modal(t("Screen print separation"), (context) =>
-      ps.createLayers(context, {
-        source,
-        src,
-        result,
-        model,
-        inkNames: state.inks.map((ink) => ink.name),
-        opacities: state.inks.map((ink) => ink.opacity),
-      }),
+      spot ? ps.createSpotChannels(context, job) : ps.createLayers(context, job),
     );
+    const timing = { w: src.width, h: src.height, s: fmt((Date.now() - started) / 1000, 1) };
     setStatus(
-      t("Layers created ({w}×{h} px, {s} s).", { w: src.width, h: src.height, s: fmt((Date.now() - started) / 1000, 1) }) +
-        (model.exactStack ? "" : ` ${t("The simulation layer is visible (measured overprint colors or special options).")}`),
+      spot
+        ? t("Spot channels created ({w}×{h} px, {s} s).", timing)
+        : t("Layers created ({w}×{h} px, {s} s).", timing) +
+            (model.exactStack ? "" : ` ${t("The simulation layer is visible (measured overprint colors or special options).")}`),
     );
   } catch (error) {
     setStatus(t("Error: {error}", { error: errorText(error) }), true);
@@ -1404,7 +1430,7 @@ async function exportFilms() {
   busy = true;
   try {
     setStatus(t("Exporting film positives …"));
-    const result = await ps.exportFilms({ mirror: state.settings.filmMirror });
+    const result = await ps.exportFilms({ mirror: state.settings.filmMirror, from: state.settings.output });
     if (result) setStatus(t("{n} film positives saved to {folder}: {files}", { n: result.files.length, folder: result.folder, files: result.files.join(", ") }));
     else setStatus(t("Export cancelled."));
   } catch (error) {
@@ -1422,8 +1448,6 @@ function applyStaticTexts() {
   $("export").textContent = t("Export film positives …");
   $("lbl-view").textContent = t("View");
   $("lbl-zoom").textContent = t("Zoom");
-  $("dlg-ok").textContent = t("Create layers");
-  $("dlg-ok").setAttribute("title", t("Replaces an existing “Separation” group."));
 }
 
 applyStaticTexts();
