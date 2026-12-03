@@ -1,0 +1,10 @@
+{
+  "name": "screenprint-separator-ps",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Photoshop-Plugin (UXP) für Siebdruck-Farbauszüge",
+  "scripts": {
+    "test": "node --test"
+  }
+}
