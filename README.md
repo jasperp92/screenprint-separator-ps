@@ -3,7 +3,7 @@
 A Photoshop plugin (UXP) for screen-print color separations. From an image and
 1–5 predefined inks, it calculates the separations and shows a live preview of
 all overprints (up to 32 states) and the halftone. The result is created as a
-layer group, and the film positives can be exported.
+layer group or as spot channels, and the film positives can be exported.
 
 The logic comes from the standalone app
 [screenprint-separator](https://github.com/jasperp92/screenprint-separator)
@@ -43,7 +43,9 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
 4. Set paper, inks, overprint colors, halftone, smoothing and trapping in the
    tabs. Changes apply immediately and are kept.
 5. **Create layers** creates a group “Separation” (an existing one is
-   replaced). The layers only change when you click it:
+   replaced). The layers only change when you click it. Alternatively, the
+   result can be created as spot channels (see
+   [Layer group or spot channels](#layer-group-or-spot-channels)).
    - “Paper” (fill layer) at the bottom.
    - One fill layer per ink, in print order, with a layer mask (= film positive),
      blend mode Normal and opacity = overprint strength. The stack itself thus
@@ -59,22 +61,65 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
    *The group for the example: one fill layer per ink with its mask (white =
    ink) and opacity. The simulation stays hidden because the stack already
    shows the overprints exactly.*
-   **Alternative output: spot channels.** Under Options → **Output**, choose
-   **Spot channels** instead of **Layer group**. The button then reads
-   **Create spot channels** and creates one spot channel per ink, in print
-   order, with the ink color and solidity = overprint strength. This suits
-   retouching in the channels and output to a RIP. Photoshop's spot channel
-   preview only approximates the overprint colors; the plugin's preview stays
-   exact. Existing spot channels of the separation are replaced; the layer
-   group is not touched.
 6. Retouch the masks (or spot channels) in Photoshop if needed.
 7. **Export film positives …**: one 1-bit TIFF per ink (ink = black) at document
    resolution, optionally mirrored. The masks (or spot channels, depending on
-   the output) are read back from Photoshop, so retouching is included.
+   the variant) are read back from Photoshop, so retouching is included.
 
    ![Film positives for the four inks](docs/images/films.png)
 
    *The four film positives of the example's solid separation (black = ink).*
+
+## Layer group or spot channels
+
+Under **Options → Create as** you choose what the **Create** button produces.
+Both contain the same separation; only the place in Photoshop differs.
+
+| | Layer group (default) | Spot channels |
+|---|---|---|
+| Result | Group “Separation” with one fill layer per ink; the mask is the film positive | One spot channel per ink in the Channels panel, with the ink color and solidity = overprint strength |
+| Overprint colors in Photoshop | exact (opacity or the “Simulation” layer) | approximate (Photoshop's spot channel preview) |
+| Retouching | in the layer masks | directly in the channels (brush, curves, filters) |
+| Suited for | checking the result, export of film positives | channel-based workflows and output to a RIP (PSD, TIFF, DCS 2.0, PDF with spot channels) |
+
+**The document stays RGB.** Spot channels do not convert the image to another
+color mode; they are added below the RGB channels, one per ink, like one
+screen per ink. Photoshop shows them on top of the RGB image. To see only the
+inks, hide the RGB channel (eye icon) in the Channels panel.
+
+Creating again replaces the spot channels of the separation (recognized by
+their names, e.g. “Ink 1 · Yellow”); other channels and an existing layer group
+are not touched. **Export film positives …** reads from the chosen variant, so
+retouching in the masks or channels is included. The plugin's own preview is
+always exact.
+
+## Halftone output and RIP
+
+In the **Halftone** tab, **Output** decides who creates the dots:
+
+- **Halftone dots (binary)**: the plugin rasterizes. The masks or channels
+  contain finished dots at document resolution; the film positives can be
+  printed without further processing.
+- **Grayscale (RIP screens)**: the masks or channels contain the coverage as
+  gray values, and a RIP creates the dots.
+
+A **RIP** (Raster Image Processor, e.g. AccuRIP, FilmMaker, Wasatch) is software
+between Photoshop and the film printer. It rasterizes gray values with the set
+screen ruling, angle and dot shape, prints each ink as its own film with dense
+black, and adds mirroring or registration marks. With a RIP, *Grayscale* is
+usually the better choice, because the RIP produces dots matched to the
+printer; without one, use *Halftone dots*.
+
+## Terms
+
+- **Film positive**: the printed transparency for one ink, used to expose the
+  screen. Black = ink.
+- **Overprint strength**: how much an ink covers the color underneath (0–100 %).
+  Becomes the layer opacity or the spot channel solidity.
+- **Overprint color**: the color where several inks print on top of each other.
+- **Spot channel**: an extra channel in Photoshop for one ink with its own
+  color; it is output as a separate plate.
+- **RIP**: see [Halftone output and RIP](#halftone-output-and-rip).
 
 ## Colors
 
@@ -114,9 +159,13 @@ assignment are tested against the Python app. Some parts are improved:
   halftone without moiré; “Halftone dots” shows the real dots.
 - **Smoothing and trapping** are scaled to the preview size, so preview and
   result match.
-- **Quick preview**: while settings change, the window first shows a fast
+- **Quick preview**: while settings change, the preview first shows a fast
   draft (half size, coarse color table); the exact preview follows half a
   second after the last change.
+- **Zoom views** read only the visible area at full resolution.
+- **Live source**: the preview follows changes in the document; the source can
+  be all visible layers, including masks, filters and adjustment layers.
+- **Spot channels** as an additional output.
 
 ## Installation
 
@@ -166,8 +215,8 @@ npm test
 ```
 
 This includes a completeness check of the translations and a smoke test
-(`test/ui-smoke.js`) that opens the settings window without Photoshop in both
-languages and clicks through all tabs.
+(`test/ui-smoke.js`) that builds the panel without Photoshop in both languages,
+clicks through all tabs and creates layers.
 
 `npm run package` builds the `.ccx` from the last commit.
 `test/make_golden.py` regenerates the reference data from the Python app.

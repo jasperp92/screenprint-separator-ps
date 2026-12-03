@@ -20,7 +20,7 @@ module.exports = {
   "“All visible layers” separates what you see: masks, filters and adjustment layers are included, the “Separation” group is left out. “Selected layer” uses only the pixels of one layer, without its mask.":
     "„Alle sichtbaren Ebenen“ separiert, was du siehst: Masken, Filter und Einstellungsebenen wirken mit, die Gruppe „Separation“ bleibt außen vor. „Ausgewählte Ebene“ nimmt nur die Pixel einer Ebene, ohne ihre Maske.",
   "Quick preview": "Schnellvorschau",
-  "Output": "Ausgabe",
+  "Create as": "Erzeugen als",
   "Layer group": "Ebenengruppe",
   "Spot channels": "Volltonfarbkanäle",
   "Create spot channels": "Volltonfarbkanäle erzeugen",

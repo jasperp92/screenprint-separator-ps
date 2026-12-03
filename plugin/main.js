@@ -106,7 +106,7 @@ function errorText(error) {
 // ---------- Erklärungen (Texte aus der Standalone-App, übersetzt über i18n) ----------
 
 const INFO = {
-  get output() {
+  get createAs() {
     return t("Layer group: one fill layer with mask per ink, the stack shows the overprints. Spot channels: one spot channel per ink with its color and solidity (= overprint strength), for retouching in the channels and output to the RIP; Photoshop's spot channel preview only approximates the overprint colors.");
   },
   get sourceMode() {
@@ -855,7 +855,7 @@ function buildOptions(wrap) {
   );
   wrap.appendChild(
     row(
-      { text: t("Output"), info: INFO.output },
+      { text: t("Create as"), info: INFO.createAs },
       select(
         [
           ["layers", t("Layer group")],
