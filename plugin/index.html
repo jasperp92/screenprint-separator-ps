@@ -3,46 +3,347 @@
   <head>
     <meta charset="utf-8" />
     <style>
+      html,
       body {
+        height: 100%;
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
         color: var(--uxp-host-text-color);
         font-size: var(--uxp-host-font-size);
+      }
+      .scroll {
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+      #panel {
+        height: 100%;
         padding: 8px;
+        box-sizing: border-box;
       }
       .row {
         display: flex;
+        flex-direction: row;
         align-items: center;
         margin-bottom: 6px;
       }
-      .row label {
-        width: 70px;
+      .row > * {
+        margin-right: 4px;
       }
-      .row input {
+      .row > *:last-child {
+        margin-right: 0;
+      }
+      .wrap {
+        flex-wrap: wrap;
+      }
+      .grow {
         flex: 1;
+        min-width: 0;
       }
-      button {
-        margin-top: 8px;
-        width: 100%;
+      .label {
+        width: 112px;
+        flex-shrink: 0;
       }
-      #status {
-        margin-top: 8px;
+      .muted {
+        opacity: 0.7;
       }
-      #status.error {
-        color: #ff6b6b;
+      .small {
+        font-size: 10px;
+      }
+      .error {
+        color: #ff7b72;
       }
       .hint {
+        font-size: 10px;
         opacity: 0.7;
-        margin-top: 8px;
+        margin-bottom: 6px;
+      }
+      input[type="text"] {
+        min-width: 0;
+      }
+      .num {
+        width: 48px;
+      }
+      .picker,
+      .pick {
+        flex: 1;
+        min-width: 0;
+      }
+      .pick .picker {
+        width: 100%;
+      }
+      .swatch {
+        width: 22px;
+        height: 16px;
+        border: 1px solid rgba(128, 128, 128, 0.6);
+        flex-shrink: 0;
+      }
+      .states {
+        display: flex;
+        flex-direction: row;
+        flex-wrap: wrap;
+        margin-bottom: 6px;
+      }
+      .states .swatch {
+        margin: 0 3px 3px 0;
+      }
+      .section {
+        border-top: 1px solid rgba(128, 128, 128, 0.35);
+        padding-top: 6px;
+        margin-top: 6px;
+      }
+      .section-title {
+        font-weight: bold;
+        margin-bottom: 6px;
+      }
+      .card {
+        border: 1px solid rgba(128, 128, 128, 0.35);
+        padding: 6px;
+        margin-bottom: 6px;
+      }
+      .value {
+        width: 44px;
+        text-align: right;
+        flex-shrink: 0;
+      }
+      #thumb {
+        width: 100%;
+        background: rgba(0, 0, 0, 0.25);
+        margin-bottom: 4px;
+      }
+      #thumb img {
+        width: 100%;
+      }
+      .stack > * {
+        margin-bottom: 6px;
+      }
+
+      /* Fenster im Stil von Camera Raw */
+      #dlg {
+        padding: 0;
+      }
+      .dlg-root {
+        position: absolute;
+        left: 0;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        flex-direction: row;
+        color: var(--uxp-host-text-color, #e1e1e1);
+        background-color: var(--uxp-host-background-color, #535353);
+        font-size: var(--uxp-host-font-size, 12px);
+      }
+      .dlg-root span,
+      .dlg-root div,
+      .dlg-root b {
+        color: var(--uxp-host-text-color, #e1e1e1);
+      }
+      .dlg-root .error {
+        color: #ff7b72;
+      }
+      .dlg-main {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+        min-width: 0;
+        padding: 8px;
+      }
+      #dlg-pane {
+        flex: 1;
+        min-height: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: rgba(0, 0, 0, 0.35);
+        overflow: hidden;
+      }
+      .dlg-side {
+        width: 380px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 8px;
+        border-left: 1px solid rgba(128, 128, 128, 0.35);
+      }
+      #dlg-tabs {
+        display: flex;
+        flex-direction: row;
+        margin-bottom: 8px;
+      }
+      #dlg-tabs > * {
+        margin-right: 4px;
+      }
+      #dlg-settings {
+        flex: 1;
+        min-height: 0;
+        padding-right: 8px;
+      }
+      .dlg-buttons {
+        display: flex;
+        flex-direction: row;
+        justify-content: flex-end;
+        padding-top: 8px;
+      }
+      .dlg-buttons > * {
+        margin-left: 8px;
+      }
+      .layer-list {
+        margin-bottom: 8px;
+        border: 1px solid rgba(128, 128, 128, 0.35);
+      }
+      .layer-card {
+        border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+      }
+      .layer-card.paper-card {
+        background-color: rgba(0, 0, 0, 0.15);
+      }
+      .layer-card.selected > .layer-head {
+        background-color: rgba(38, 128, 235, 0.35);
+      }
+      .layer-card.dragging {
+        opacity: 0.35;
+      }
+      .layer-head {
+        display: flex;
+        flex-direction: row;
+        align-items: center;
+        padding: 4px 6px;
+        min-height: 36px;
+        cursor: default;
+      }
+      .layer-head > * {
+        margin-right: 8px;
+      }
+      .layer-head > *:last-child {
+        margin-right: 0;
+      }
+      .layer-thumb {
+        width: 32px;
+        height: 26px;
+        flex-shrink: 0;
+        border: 1px solid rgba(255, 255, 255, 0.45);
+      }
+      .layer-num {
+        width: 12px;
+        text-align: right;
+        opacity: 0.8;
+      }
+      .layer-name {
+        overflow: hidden;
+      }
+      .handle {
+        width: 14px;
+        font-size: 10px;
+      }
+      .fold {
+        width: 10px;
+      }
+      .remove {
+        padding: 0 4px;
+        cursor: pointer;
+        opacity: 0.7;
+      }
+      .layer-body {
+        padding: 6px 8px 8px 8px;
+        background-color: rgba(0, 0, 0, 0.1);
+      }
+      .drop-line {
+        height: 3px;
+        background-color: #2680eb;
+      }
+      .chip {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        margin: 0 4px 4px 0;
+        cursor: pointer;
+      }
+      .chip-label {
+        font-size: 10px;
+        margin-bottom: 2px;
+      }
+      .chip-swatch {
+        width: 48px;
+        height: 32px;
+        border: 1px solid rgba(255, 255, 255, 0.35);
+        border-radius: 6px;
+      }
+      .chip-share {
+        font-size: 9px;
+        opacity: 0.6;
+        margin-top: 2px;
+      }
+      .level-sep {
+        width: 1px;
+        height: 48px;
+        margin: 0 6px;
+        align-self: center;
+        background-color: rgba(128, 128, 128, 0.6);
+      }
+      .level-title {
+        font-size: 10px;
+        opacity: 0.7;
+        margin: 8px 0 4px 0;
+      }
+      .info {
+        opacity: 0.6;
+        cursor: help;
+        padding: 0 2px;
+      }
+      .info-box {
+        font-size: 10px;
+        padding: 6px 8px;
+        margin: -2px 0 6px 0;
+        background-color: rgba(0, 0, 0, 0.35);
+        border-radius: 4px;
       }
     </style>
   </head>
   <body>
-    <div class="row"><label for="paper">Papier</label><input id="paper" type="text" value="#ffffff" /></div>
-    <div class="row"><label for="ink1">Farbe 1</label><input id="ink1" type="text" value="#f2c14e" /></div>
-    <div class="row"><label for="ink2">Farbe 2</label><input id="ink2" type="text" value="#e63946" /></div>
-    <div class="row"><label for="ink3">Farbe 3</label><input id="ink3" type="text" value="#1d3557" /></div>
-    <button id="run">Separieren</button>
-    <div id="status"></div>
-    <div class="hint">Separiert die aktive Ebene. Leeres Farbfeld = Farbe nicht verwenden.</div>
+    <div id="panel" class="scroll">
+      <div class="row">
+        <div class="grow" id="source"></div>
+        <sp-action-button size="s" id="pick-source">Active layer</sp-action-button>
+        <sp-action-button size="s" id="refresh" title="Reload">↻</sp-action-button>
+      </div>
+      <div id="thumb"></div>
+      <div id="states" class="states"></div>
+      <div id="inks-summary"></div>
+      <div class="stack">
+        <sp-action-button size="s" id="open-dialog">Separation settings …</sp-action-button>
+        <div class="row wrap">
+          <sp-action-button size="s" id="create">Update layers</sp-action-button>
+          <sp-action-button size="s" id="export">Export films</sp-action-button>
+        </div>
+      </div>
+      <div id="status" class="small muted"></div>
+      <div class="hint" id="panel-hint" style="margin-top: 8px"></div>
+    </div>
+
+    <dialog id="dlg">
+      <div class="dlg-root" id="dlg-root">
+        <div class="dlg-main">
+          <div class="row">
+            <span id="lbl-view">View</span>
+            <div id="dlg-view" class="pick"></div>
+            <span id="lbl-zoom" style="margin-left: 12px">Zoom</span>
+            <div id="dlg-zoom" class="pick"></div>
+          </div>
+          <div id="dlg-pane"><img id="dlg-img" /></div>
+          <div id="dlg-states" class="states" style="margin-top: 6px"></div>
+          <div id="dlg-status" class="small muted"></div>
+        </div>
+        <div class="dlg-side">
+          <div id="dlg-tabs"></div>
+          <div id="dlg-settings" class="scroll"></div>
+          <div class="dlg-buttons">
+            <sp-button variant="secondary" id="dlg-cancel">Cancel</sp-button>
+            <sp-button variant="cta" id="dlg-ok">Create layers</sp-button>
+          </div>
+        </div>
+      </div>
+    </dialog>
     <script src="main.js"></script>
   </body>
 </html>
