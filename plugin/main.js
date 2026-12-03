@@ -1034,7 +1034,7 @@ function renderDialog() {
   } else if (dlg.tab === "raster") {
     el.appendChild(heading(t("Halftone screening")));
     buildHalftone(el);
-    const cleanup = h("div", { class: "section" }, heading(t("Smoothing and trapping")));
+    const cleanup = h("div", { class: "section" }, heading(state.settings.mode === "halftone" ? t("Smoothing") : t("Smoothing and trapping")));
     buildCleanup(cleanup);
     el.appendChild(cleanup);
   } else {
