@@ -118,7 +118,21 @@
         margin-bottom: 6px;
       }
 
-      /* Einstellungs-Panel im Stil von Camera Raw */
+      /* Panel im Stil von Camera Raw: breit Vorschau links, Einstellungen
+         rechts; schmal (angedockt) Vorschau oben, Einstellungen darunter. */
+      .dlg-root.narrow {
+        flex-direction: column;
+      }
+      .dlg-root.narrow .dlg-main {
+        flex: none;
+      }
+      .dlg-root.narrow .dlg-side {
+        width: auto;
+        flex: 1;
+        min-height: 0;
+        border-left: none;
+        border-top: 1px solid rgba(128, 128, 128, 0.35);
+      }
       .dlg-root {
         position: absolute;
         left: 0;
@@ -298,47 +312,34 @@
     </style>
   </head>
   <body>
-    <div id="panel" class="scroll">
-      <div id="source-mode"></div>
-      <div class="row">
-        <div class="grow" id="source"></div>
-        <sp-action-button size="s" id="pick-source">Active layer</sp-action-button>
-        <sp-action-button size="s" id="refresh" title="Reload">↻</sp-action-button>
+    <div class="dlg-root" id="dlg-root">
+      <div class="dlg-main" id="dlg-main">
+        <div class="row">
+          <span id="lbl-view">View</span>
+          <div id="dlg-view" class="pick"></div>
+          <span id="lbl-zoom" style="margin-left: 12px">Zoom</span>
+          <div id="dlg-zoom" class="pick"></div>
+        </div>
+        <div id="dlg-pane"><img id="dlg-img" /></div>
+        <div id="dlg-states" class="states" style="margin-top: 6px"></div>
+        <div id="dlg-status" class="small muted"></div>
       </div>
-      <div id="thumb"></div>
-      <div id="states" class="states"></div>
-      <div id="inks-summary"></div>
-      <div class="stack">
-        <sp-action-button size="s" id="open-dialog">Separation settings …</sp-action-button>
-        <div class="row wrap">
-          <sp-action-button size="s" id="create">Update layers</sp-action-button>
-          <sp-action-button size="s" id="export">Export films</sp-action-button>
+      <div class="dlg-side">
+        <div id="source-mode"></div>
+        <div class="row">
+          <div class="grow small" id="source"></div>
+          <sp-action-button size="s" id="pick-source">Active layer</sp-action-button>
+          <sp-action-button size="s" id="refresh" title="Reload">↻</sp-action-button>
+        </div>
+        <div id="dlg-tabs"></div>
+        <div id="dlg-settings" class="scroll"></div>
+        <div id="status" class="small muted"></div>
+        <div class="dlg-buttons">
+          <sp-button variant="secondary" id="export">Export films</sp-button>
+          <sp-button variant="cta" id="dlg-ok">Create layers</sp-button>
         </div>
       </div>
-      <div id="status" class="small muted"></div>
-      <div class="hint" id="panel-hint" style="margin-top: 8px"></div>
     </div>
-
-    <div class="dlg-root" id="dlg-root" style="display: none">
-        <div class="dlg-main">
-          <div class="row">
-            <span id="lbl-view">View</span>
-            <div id="dlg-view" class="pick"></div>
-            <span id="lbl-zoom" style="margin-left: 12px">Zoom</span>
-            <div id="dlg-zoom" class="pick"></div>
-          </div>
-          <div id="dlg-pane"><img id="dlg-img" /></div>
-          <div id="dlg-states" class="states" style="margin-top: 6px"></div>
-          <div id="dlg-status" class="small muted"></div>
-        </div>
-        <div class="dlg-side">
-          <div id="dlg-tabs"></div>
-          <div id="dlg-settings" class="scroll"></div>
-          <div class="dlg-buttons">
-            <sp-button variant="cta" id="dlg-ok">Create layers</sp-button>
-          </div>
-        </div>
-      </div>
     <script src="main.js"></script>
   </body>
 </html>

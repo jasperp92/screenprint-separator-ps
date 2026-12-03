@@ -7,11 +7,7 @@ module.exports = {
   // Panel und Fenster
   "Active layer": "Aktive Ebene",
   "Reload": "Neu einlesen",
-  "Separation settings …": "Separationseinstellungen …",
-  "Update layers": "Ebenen aktualisieren",
   "Export films": "Filme exportieren",
-  "“Separation settings …” opens a separate panel with preview and all settings; Photoshop stays usable meanwhile. “Update layers” recalculates the group with the current settings.":
-    "„Separationseinstellungen …“ öffnet ein eigenes Panel mit Vorschau und allen Einstellungen; Photoshop bleibt dabei bedienbar. „Ebenen aktualisieren“ rechnet die Gruppe mit den aktuellen Einstellungen neu.",
   "View": "Anzeige",
   "Zoom": "Zoom",
   "Source": "Quelle",
@@ -22,7 +18,7 @@ module.exports = {
   "“All visible layers” separates what you see: masks, filters and adjustment layers are included, the “Separation” group is left out. “Selected layer” uses only the pixels of one layer, without its mask.":
     "„Alle sichtbaren Ebenen“ separiert, was du siehst: Masken, Filter und Einstellungsebenen wirken mit, die Gruppe „Separation“ bleibt außen vor. „Ausgewählte Ebene“ nimmt nur die Pixel einer Ebene, ohne ihre Maske.",
   "Quick preview": "Schnellvorschau",
-  "Open the settings via Plugins → Screenprint Separator → Separation settings.": "Einstellungen über Plugins → Screenprint Separator → Separation settings öffnen.",
+  "Replaces an existing “Separation” group.": "Ersetzt eine vorhandene Gruppe „Separation“.",
   "Create layers": "Ebenen erzeugen",
   "Source: {name}": "Quelle: {name}",
   "No source: select an image layer and click “Active layer”.": "Keine Quelle: Bildebene auswählen und „Aktive Ebene“ klicken.",
@@ -112,7 +108,7 @@ module.exports = {
   "Don't include paper in overprint colors": "Papier nicht in Mischfarben einrechnen",
   "Ignore overprint strength for color simulation": "Überdruckstärke für Farbsimulation ignorieren",
   "Export films mirrored": "Filme gespiegelt exportieren",
-  "Update panel preview when the document changes": "Panel-Vorschau bei Änderungen im Dokument aktualisieren",
+  "Update preview when the document changes": "Vorschau bei Änderungen im Dokument aktualisieren",
   "Preview resolution": "Vorschauauflösung",
   "Resolution of the “Fit” view.": "Auflösung der Ansicht „Einpassen“.",
   "Color library": "Farbbibliothek",

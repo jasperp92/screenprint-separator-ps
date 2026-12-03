@@ -12,27 +12,22 @@ const { t } = i18n;
 
 const STORAGE_KEY = "screenprint-separator-state";
 const MAX_INKS = 5;
-const THUMB_SIZE = 360;
 const DIALOG_SIZE = { width: 1280, height: 820 };
 const SIDE_WIDTH = 360;
-const PLUGIN_ID = "screenprint-separator-ps";
-const MAIN_PANEL = "separatorPanel";
-const SETTINGS_PANEL = "separationSettings";
+const NARROW_WIDTH = 720; // darunter: Vorschau oben, Einstellungen darunter
 
 let state = loadState();
 i18n.setLocale(state.settings.language);
 let library = core.makeLibrary(state.userLibrary);
 let libraryVersion = 0;
 let source = null; // { kind: "composite" | "layer", docId, layerId?, layerName, docName }
-let thumbSource = null; // kleine Quelle für das Panel
 let busy = false;
 let ignoreEventsUntil = 0;
 let modelCache = { key: null, value: null };
 const timers = {};
 
-// Zustand des Einstellungs-Panels (eigenes, nicht modales Panel)
+// Zustand des Panels (Vorschau und Einstellungen)
 const dlg = {
-  active: false, // Panel wurde angelegt
   fit: null, // verkleinerte Quelle für „Einpassen“
   fitHalf: null, // halbe Größe für die Schnellvorschau
   crop: null, // { key, src } zuletzt gelesener Ausschnitt in voller Auflösung (Zoom)
@@ -92,12 +87,10 @@ function change(fn, { rebuild = true } = {}) {
   schedulePreview(60, { draft: true });
 }
 
-/** Meldung im Panel und, falls offen, im Einstellungs-Panel. */
+/** Meldung über den Buttons. */
 function setStatus(text, isError = false) {
-  for (const id of dlg.active ? ["status", "dlg-status"] : ["status"]) {
-    $(id).textContent = text;
-    $(id).className = isError ? "small error" : "small muted";
-  }
+  $("status").textContent = text;
+  $("status").className = isError ? "small error" : "small muted";
 }
 
 /** Zeile unter der Vorschau (Zoom, Rechenzeit). */
@@ -740,7 +733,7 @@ function buildHalftone(wrap) {
       select(Object.entries(shapeLabels()), s.shape, (value) => change(() => (s.shape = value))),
     ),
   );
-  const resolution = (dlg.fit || thumbSource || {}).resolution;
+  const resolution = (dlg.fit || {}).resolution;
   if (resolution) {
     const cell = resolution / s.lpi;
     wrap.appendChild(
@@ -859,7 +852,7 @@ function buildOptions(wrap) {
   );
   wrap.appendChild(checkbox(t("Export films mirrored"), s.filmMirror, (v) => (s.filmMirror = v)));
   wrap.appendChild(
-    checkbox(t("Update panel preview when the document changes"), s.autoRefresh, (v) => (s.autoRefresh = v)),
+    checkbox(t("Update preview when the document changes"), s.autoRefresh, (v) => (s.autoRefresh = v)),
   );
   wrap.appendChild(
     row(
@@ -873,7 +866,7 @@ function buildOptions(wrap) {
         s.previewSize,
         (value) => {
           change(() => (s.previewSize = Number(value)));
-          loadPreviewSources();
+          reloadSource();
         },
       ),
     ),
@@ -936,12 +929,8 @@ function stateLabel(palette, index) {
 }
 
 function renderStates() {
-  const panelEl = $("states");
-  clear(panelEl);
   try {
     const palette = getModel().palette;
-    palette.rgb.forEach((rgb, i) => panelEl.appendChild(swatch(rgb, palette.names[i])));
-    if (!dlg.active) return;
     const el = $("dlg-states");
     clear(el);
     let previous = null;
@@ -1060,7 +1049,8 @@ function renderDialog() {
   renderStates();
 }
 
-function renderPanel() {
+/** Quellenauswahl über den Einstellungen. */
+function renderSource() {
   const composite = state.settings.sourceMode === "composite";
   const modeRow = $("source-mode");
   clear(modeRow);
@@ -1077,7 +1067,6 @@ function renderPanel() {
           state.settings.sourceMode = value;
           saveState();
           source = null;
-          thumbSource = null;
           pickSource();
         },
       ),
@@ -1097,44 +1086,11 @@ function renderPanel() {
   } else {
     $("source").textContent = t("Source: {name}", { name: source.layerName });
   }
-  const list = $("inks-summary");
-  clear(list);
-  let model = null;
-  try {
-    model = getModel();
-  } catch (error) {
-    setStatus(errorText(error), true);
-  }
-  if (model) {
-    list.appendChild(
-      h("div", { class: "row" }, swatch(model.paper.rgb), h("span", { class: "grow" }, `0 · ${t("Paper")}`), h("span", { class: "muted" }, model.paper.label)),
-    );
-  }
-  state.inks.forEach((ink, i) => {
-    list.appendChild(
-      h(
-        "div",
-        { class: "row" },
-        model ? swatch(model.inks[i].rgb) : null,
-        h("span", { class: "grow" }, `${i + 1} · ${ink.name}`),
-        h("span", { class: "muted" }, pct(ink.opacity)),
-      ),
-    );
-  });
-  const s = state.settings;
-  list.appendChild(
-    hint(
-      s.mode === "halftone"
-        ? `${t("AM halftone")} ${fmt(s.lpi, 0)} lpi, ${shapeLabels()[s.shape]}`
-        : `${t("Solid")}${s.trapMm > 0 ? `, Trapping ${fmt(s.trapMm, 2)} mm` : ""}`,
-    ),
-  );
-  renderStates();
 }
 
 function render() {
-  renderPanel();
-  if (dlg.active) renderDialog();
+  renderSource();
+  renderDialog();
 }
 
 // ---------- Vorschau ----------
@@ -1149,7 +1105,7 @@ const EXACT_AFTER_MS = 500;
 function schedulePreview(delay = 120, { draft = false } = {}) {
   clearTimeout(timers.preview);
   clearTimeout(timers.exact);
-  const useDraft = draft && dlg.active;
+  const useDraft = draft;
   timers.preview = setTimeout(() => runPreview(useDraft), delay);
   if (useDraft) timers.exact = setTimeout(() => runPreview(false), delay + EXACT_AFTER_MS);
 }
@@ -1164,8 +1120,7 @@ async function runPreview(draft = false) {
   }
   previewRunning = true;
   try {
-    if (!draft) await runThumbPreview();
-    if (dlg.active && settingsVisible()) await runDialogPreview(draft);
+    if (settingsVisible()) await runDialogPreview(draft);
   } catch (error) {
     setStatus(t("Preview: {error}", { error: errorText(error) }), true);
   } finally {
@@ -1191,24 +1146,17 @@ function previewJob(src, { scale, dots, draft = false }) {
   };
 }
 
-async function runThumbPreview() {
-  if (!thumbSource) return;
-  const s = state.settings;
-  const result = separate(
-    thumbSource,
-    previewJob(thumbSource, { scale: thumbSource.scale, dots: s.previewView === "dots" }),
-  );
-  const url = await ps.toDataUrl(result.simulation, thumbSource.width, thumbSource.height);
-  const container = $("thumb");
-  let img = container.querySelector("img");
-  if (!img) {
-    img = document.createElement("img");
-    container.appendChild(img);
-  }
-  img.src = url;
+/** Breit: nebeneinander; schmal (angedockt): Vorschau oben, Einstellungen darunter. */
+function applyNarrowLayout() {
+  const rect = $("dlg-root").getBoundingClientRect();
+  if (!rect.width) return;
+  const narrow = rect.width < NARROW_WIDTH;
+  $("dlg-root").className = narrow ? "dlg-root narrow" : "dlg-root";
+  $("dlg-main").style.height = narrow ? `${Math.max(220, Math.round(rect.height * 0.42))}px` : "";
 }
 
 function layoutDialog() {
+  applyNarrowLayout();
   const pane = $("dlg-pane").getBoundingClientRect();
   if (pane.width > 150 && pane.height > 150) {
     return { paneWidth: Math.floor(pane.width) - 4, paneHeight: Math.floor(pane.height) - 4 };
@@ -1357,18 +1305,16 @@ async function pickSource() {
     if (state.settings.sourceMode === "composite" && ps.activeDocumentId() === null) {
       // Kein Dokument offen: kein Fehler, das Panel zeigt es an.
       source = null;
-      thumbSource = null;
-      clear($("thumb"));
       dlg.fit = dlg.fitHalf = dlg.crop = null;
       $("dlg-img").src = "";
     } else {
       source = ps.currentSourceCandidate(state.settings.sourceMode);
-      await reloadThumb();
+      await reloadSource();
     }
   } catch (error) {
     setStatus(errorText(error), true);
   }
-  renderPanel();
+  renderSource();
 }
 
 /** Nach Änderungen im Dokument: dem aktiven Dokument folgen, Vorschau neu lesen. */
@@ -1381,27 +1327,15 @@ async function onDocumentChanged() {
       return;
     }
   }
-  if (state.settings.autoRefresh && source) await reloadThumb();
+  if (state.settings.autoRefresh && source) await reloadSource();
 }
 
-async function reloadThumb() {
-  if (!source) return;
-  try {
-    // Aus- und Einblenden der Gruppe löst Ereignisse aus: nicht gleich erneut lesen.
-    const composite = source.kind === "composite";
-    if (composite) ignoreEventsUntil = Date.now() + 5000;
-    thumbSource = await ps.readSource(source, THUMB_SIZE);
-    if (composite) ignoreEventsUntil = Date.now() + 1000;
-  } catch (error) {
-    thumbSource = null;
-    setStatus(errorText(error), true);
-  }
-  await loadPreviewSources();
-}
-
-/** Quelle für das Einstellungs-Panel neu lesen (Größe „Einpassen“). */
-async function loadPreviewSources() {
-  if (dlg.active && source) {
+/**
+ * Quelle neu lesen (Größe „Einpassen“). Das Aus- und Einblenden der Gruppe
+ * beim Lesen löst Ereignisse aus: kurz danach nicht gleich erneut lesen.
+ */
+async function reloadSource() {
+  if (source) {
     try {
       const composite = source.kind === "composite";
       if (composite) ignoreEventsUntil = Date.now() + 5000;
@@ -1422,42 +1356,6 @@ async function loadPreviewSources() {
 }
 
 // ---------- Aktionen ----------
-
-/** „Separationseinstellungen …“: das Einstellungs-Panel zeigen. */
-async function openDialog() {
-  if (!source) await pickSource();
-  try {
-    const { pluginManager } = require("uxp");
-    const self = Array.from(pluginManager.plugins).find((p) => p.id === PLUGIN_ID);
-    if (self && typeof self.showPanel === "function") {
-      await self.showPanel(SETTINGS_PANEL);
-      return;
-    }
-  } catch (error) {
-    // Ausweichweg unten; Grund für die Fehlersuche in der UXP-Konsole.
-    console.error("showPanel:", error);
-  }
-  setStatus(t("Open the settings via Plugins → Screenprint Separator → Separation settings."));
-}
-
-/** Das Einstellungs-Panel wurde angelegt oder wieder gezeigt. */
-async function activateSettings() {
-  if (!dlg.active) {
-    dlg.active = true;
-    let lastSize = "";
-    timers.layout = setInterval(() => {
-      const rect = $("dlg-pane").getBoundingClientRect();
-      const size = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
-      if (size !== lastSize) {
-        lastSize = size;
-        schedulePreview(50);
-      }
-    }, 500);
-  }
-  renderDialog();
-  if (!source) await pickSource();
-  else await loadPreviewSources();
-}
 
 /** Separation in voller Auflösung rechnen und Ebenen anlegen. */
 async function createLayers(fullSource) {
@@ -1521,23 +1419,17 @@ async function exportFilms() {
 /** Texte, die fest in index.html stehen, in der aktuellen Sprache setzen. */
 function applyStaticTexts() {
   $("refresh").setAttribute("title", t("Reload"));
-  $("open-dialog").textContent = t("Separation settings …");
-  $("create").textContent = t("Update layers");
   $("export").textContent = t("Export films");
-  $("panel-hint").textContent = t(
-    "“Separation settings …” opens a separate panel with preview and all settings; Photoshop stays usable meanwhile. “Update layers” recalculates the group with the current settings.",
-  );
   $("lbl-view").textContent = t("View");
   $("lbl-zoom").textContent = t("Zoom");
   $("dlg-ok").textContent = t("Create layers");
+  $("dlg-ok").setAttribute("title", t("Replaces an existing “Separation” group."));
 }
 
 applyStaticTexts();
 
 $("pick-source").addEventListener("click", pickSource);
-$("refresh").addEventListener("click", reloadThumb);
-$("open-dialog").addEventListener("click", openDialog);
-$("create").addEventListener("click", () => createLayers(null));
+$("refresh").addEventListener("click", reloadSource);
 $("export").addEventListener("click", exportFilms);
 $("dlg-ok").addEventListener("click", () => createLayers(null));
 $("dlg-img").addEventListener("click", onPreviewClick);
@@ -1548,40 +1440,18 @@ ps.onDocumentChange(() => {
   timers.refresh = setTimeout(onDocumentChanged, 800);
 });
 
-renderPanel();
+// Größe des Panels beobachten: Anordnung anpassen und Vorschau neu rechnen.
+let lastSize = "";
+timers.layout = setInterval(() => {
+  const rect = $("dlg-root").getBoundingClientRect();
+  const size = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+  if (size !== lastSize) {
+    lastSize = size;
+    applyNarrowLayout();
+    schedulePreview(50);
+  }
+}, 500);
+
+renderSource();
+renderDialog();
 pickSource();
-
-// Zwei Panels: das kleine Panel und das Einstellungs-Panel mit Vorschau.
-// Photoshop übergibt je nach Version den Knoten direkt oder als event.node.
-function attach(id, arg) {
-  const node = arg && arg.node ? arg.node : arg;
-  const el = $(id);
-  if (node && typeof node.appendChild === "function" && el.parentNode !== node) node.appendChild(el);
-  if (node) el.style.display = ""; // erst im eigenen Panel sichtbar
-}
-
-try {
-  require("uxp").entrypoints.setup({
-    panels: {
-      [MAIN_PANEL]: {
-        create(arg) {
-          attach("panel", arg);
-        },
-        show(arg) {
-          attach("panel", arg);
-        },
-      },
-      [SETTINGS_PANEL]: {
-        create(arg) {
-          attach("dlg-root", arg);
-        },
-        show(arg) {
-          attach("dlg-root", arg);
-          activateSettings();
-        },
-      },
-    },
-  });
-} catch (error) {
-  // Ohne entrypoints (ältere Hosts) bleibt alles im ersten Panel.
-}

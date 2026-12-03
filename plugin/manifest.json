@@ -16,39 +16,16 @@
         "default": "Screenprint Separator"
       },
       "minimumSize": {
-        "width": 260,
-        "height": 300
-      },
-      "maximumSize": {
-        "width": 2000,
-        "height": 4000
-      },
-      "preferredDockedSize": {
-        "width": 320,
-        "height": 700
-      },
-      "preferredFloatingSize": {
-        "width": 340,
-        "height": 760
-      }
-    },
-    {
-      "type": "panel",
-      "id": "separationSettings",
-      "label": {
-        "default": "Separation settings"
-      },
-      "minimumSize": {
-        "width": 640,
-        "height": 420
+        "width": 300,
+        "height": 400
       },
       "maximumSize": {
         "width": 4000,
         "height": 3000
       },
       "preferredDockedSize": {
-        "width": 900,
-        "height": 700
+        "width": 360,
+        "height": 900
       },
       "preferredFloatingSize": {
         "width": 1280,
@@ -57,9 +34,6 @@
     }
   ],
   "requiredPermissions": {
-    "localFileSystem": "request",
-    "ipc": {
-      "enablePluginCommunication": true
-    }
+    "localFileSystem": "request"
   }
 }

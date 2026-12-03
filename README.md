@@ -23,7 +23,12 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
 
 1. Prepare the image in Photoshop. The **document resolution is the film
    resolution** (for AM halftones e.g. 600–1200 ppi at print size).
-2. Choose the **Source** in the panel:
+2. Open **Plugins → Screenprint Separator**. The panel works like Camera Raw,
+   but Photoshop stays usable: you can keep editing the image (e.g. brightness
+   and contrast) and watch the separation update. Floating or wide, the
+   preview is on the left and the settings on the right; docked in a narrow
+   column, the preview is on top.
+3. Choose the **Source** at the top of the settings:
    - **All visible layers (without separation)** (default): separates what you
      see, including layer masks, filters and adjustment layers. The
      “Separation” group is hidden while the image is read. The source follows
@@ -31,20 +36,14 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
    - **Selected layer**: only the pixels of one layer, without its mask. Select
      the layer and click **Active layer**.
 
-   The previews follow changes to the source automatically (Options →
-   “Update panel preview when the document changes”). The layers only change
-   when you click **Create layers** or **Update layers**.
-3. **Separation settings …** opens a second panel (similar to Camera Raw, but
-   Photoshop stays usable: you can keep editing the image, e.g. brightness and
-   contrast, and watch the separation update). It can float or be docked; it is
-   also under **Plugins → Screenprint Separator → Separation settings**.
-   - Left: the preview. It shows the simulation or single films, either fitted
-     to the panel or zoomed to 100–400 % with real halftone dots. Clicking the
-     image zooms in or moves the view.
-   - Right: all settings for paper, inks, overprint colors, halftone, smoothing
-     and trapping. Changes apply immediately and are kept.
-4. **Create layers** (in the settings panel) or **Update layers** (in the
-   small panel) creates a group “Separation” with:
+   The preview follows changes to the source automatically (Options → “Update
+   preview when the document changes”). It shows the simulation or single
+   films, either fitted to the panel or zoomed to 100–400 % with real halftone
+   dots. Clicking the image zooms in or moves the view.
+4. Set paper, inks, overprint colors, halftone, smoothing and trapping in the
+   tabs. Changes apply immediately and are kept.
+5. **Create layers** creates a group “Separation” (an existing one is
+   replaced). The layers only change when you click it:
    - “Paper” (fill layer) at the bottom.
    - One fill layer per ink, in print order, with a layer mask (= film),
      blend mode Normal and opacity = overprint strength. The stack itself thus
@@ -60,8 +59,8 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
    *The group for the example: one fill layer per ink with its mask (white =
    ink) and opacity. The simulation stays hidden because the stack already
    shows the overprints exactly.*
-5. Retouch the masks in Photoshop if needed.
-6. **Export films**: one 1-bit TIFF per ink (ink = black) at document
+6. Retouch the masks in Photoshop if needed.
+7. **Export films**: one 1-bit TIFF per ink (ink = black) at document
    resolution, optionally mirrored. The masks are read back from Photoshop, so
    retouching is included.
 

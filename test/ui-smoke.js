@@ -1,9 +1,8 @@
 "use strict";
 
-// Rauchtest für beide Panels ohne Photoshop: minimale DOM-Attrappe und
-// nachgebaute photoshop/uxp-Module. Klickt "Separationseinstellungen …",
-// schaltet alle Reiter durch, ändert eine Einstellung, erzeugt Ebenen und
-// meldet Laufzeitfehler.
+// Rauchtest für das Panel ohne Photoshop: minimale DOM-Attrappe und
+// nachgebaute photoshop/uxp-Module. Schaltet alle Reiter durch, ändert eine
+// Einstellung, erzeugt Ebenen und meldet Laufzeitfehler.
 // Aufruf: node test/ui-smoke.js [de_DE|en_US] (Photoshop-Sprache)
 
 const Module = require("node:module");
@@ -88,28 +87,12 @@ const uiLocale = process.argv[2] || "en_US";
 const byId = {};
 const documentListeners = { mouseup: [], mousemove: [] };
 const ids = [
-  "panel", "source-mode", "source", "pick-source", "refresh", "thumb", "states", "inks-summary", "open-dialog", "create",
-  "export", "status", "panel-hint", "lbl-view", "lbl-zoom", "dlg-root", "dlg-view", "dlg-zoom", "dlg-pane", "dlg-img",
-  "dlg-states", "dlg-status", "dlg-tabs", "dlg-settings", "dlg-ok",
+  "source-mode", "source", "pick-source", "refresh", "export", "status", "lbl-view", "lbl-zoom",
+  "dlg-root", "dlg-main", "dlg-view", "dlg-zoom", "dlg-pane", "dlg-img", "dlg-states", "dlg-status",
+  "dlg-tabs", "dlg-settings", "dlg-ok",
 ];
 for (const id of ids) byId[id] = new Element("div");
-// Panels: main.js meldet sie über entrypoints.setup an; showPanel zeigt das
-// Einstellungs-Panel wie Photoshop.
-const panelRoots = { main: new Element("div"), settings: new Element("div") };
-let entry = null;
-const uxpStub = {
-  host: { uiLocale },
-  storage: { localFileSystem: {}, formats: {} },
-  entrypoints: { setup: (config) => (entry = config) },
-  pluginManager: {
-    plugins: [
-      {
-        id: "screenprint-separator-ps",
-        showPanel: (id) => entry.panels[id].show(panelRoots.settings),
-      },
-    ],
-  },
-};
+const uxpStub = { host: { uiLocale }, storage: { localFileSystem: {}, formats: {} } };
 
 global.document = {
   getElementById: (id) => byId[id],
@@ -173,12 +156,8 @@ function textOf(el) {
 
 const tick = () => new Promise((r) => setTimeout(r, 400));
 (async () => {
-  entry.panels.separatorPanel.create(panelRoots.main);
   await tick();
-  if (byId.panel.parentNode !== panelRoots.main) errors.push(new Error("Panel nicht eingehängt"));
-  byId["open-dialog"].dispatch("click");
-  await tick();
-  if (byId["dlg-root"].parentNode !== panelRoots.settings) errors.push(new Error("Einstellungs-Panel nicht geöffnet"));
+  if (!byId["dlg-img"].src) errors.push(new Error("Keine Vorschau"));
   const expected = uiLocale.startsWith("de") ? ["Farben", "Mischfarben", "Raster", "Optionen"] : ["Colors", "Overprints", "Halftone", "Options"];
   const tabLabels = byId["dlg-tabs"].children.map(textOf);
   if (tabLabels.join() !== expected.join()) errors.push(new Error(`Reiter: ${tabLabels.join(", ")}`));
@@ -226,6 +205,6 @@ const tick = () => new Promise((r) => setTimeout(r, 400));
     for (const e of errors) console.error("FEHLER:", e && e.stack ? e.stack : e);
     process.exit(1);
   }
-  console.log(`Rauchtest ok (${uiLocale}): beide Panels, alle Reiter, Ebenen erzeugen.`);
+  console.log(`Rauchtest ok (${uiLocale}): Vorschau, alle Reiter, Ebenen erzeugen.`);
   process.exit(0);
 })();
