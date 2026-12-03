@@ -1,113 +1,118 @@
-# Screenprint Separator für Photoshop
+# Screenprint Separator for Photoshop
 
-Photoshop-Plugin (UXP) für Siebdruck-Farbauszüge: Aus einem Bild und 1–5
-vorgegebenen Druckfarben berechnet es die Farbauszüge, simuliert alle
-Überdrucke (bis zu 32 Zustände) und das Raster live im Panel, legt das Ergebnis
-als Ebenengruppe an und exportiert die Filmpositive.
+A Photoshop plugin (UXP) for screen-print color separations. From an image and
+1–5 predefined inks, it calculates the separations and shows a live preview of
+all overprints (up to 32 states) and the halftone. The result is created as a
+layer group, and the film positives can be exported.
 
-Die Logik stammt aus der Standalone-App
-[screenprint-separator](https://github.com/jasperp92/screenprint-separator).
-Bildvorbereitung (Zuschnitt, Größe, Auflösung, Korrekturen) erledigt Photoshop.
+The logic comes from the standalone app
+[screenprint-separator](https://github.com/jasperp92/screenprint-separator)
+(German UI). Image preparation (cropping, size, resolution, corrections) is done
+in Photoshop.
 
-## Ablauf
+The plugin UI is available in English and German.
 
-1. Bild in Photoshop vorbereiten. Die **Dokumentauflösung ist die
-   Filmauflösung** (für AM-Raster z. B. 600–1200 ppi bei Druckgröße).
-2. Bildebene auswählen, im Panel **Aktive Ebene** klicken.
-3. **Separationseinstellungen …** öffnet ein großes Fenster (ähnlich Camera Raw): links die
-   Vorschau (Simulation oder einzelne Filme, Einpassen oder Zoom 100–400 % mit
-   echten Rasterpunkten; Klick ins Bild zoomt bzw. verschiebt), rechts alle
-   Einstellungen für Papier, Druckfarben, Überdruckfarben, Raster, Glättung und
-   Trapping. **Abbrechen** verwirft die Änderungen.
-4. **Ebenen erzeugen** (im Fenster) bzw. **Ebenen aktualisieren** (im Panel,
-   mit den letzten Einstellungen): Gruppe „Separation“ mit
-   - „Papier“ (Farbfläche) unten,
-   - je Druckfarbe einer Farbfläche mit Ebenenmaske (= Film) in
-     Druckreihenfolge, Füllmethode Normal, Deckkraft = Überdruckstärke. Der
-     Stapel zeigt damit die automatisch berechneten Mischfarben,
-   - „Simulation“ (exakte Überdruckfarben). Sie ist nur eingeblendet, wenn der
-     Ebenenstapel die Mischung nicht exakt zeigen kann (gemessene
-     Mischfarben, Sonderoptionen).
-   Alles ist ein Protokollschritt (Strg/Cmd+Z).
-5. Masken bei Bedarf in Photoshop retuschieren.
-6. **Filme exportieren**: je Farbe ein 1-Bit-TIFF (Farbe = schwarz) in
-   Dokumentauflösung, optional gespiegelt. Exportiert werden die Masken aus
-   Photoshop, also inklusive Retuschen.
+## Workflow
 
-## Farben
+1. Prepare the image in Photoshop. The **document resolution is the film
+   resolution** (for AM halftones e.g. 600–1200 ppi at print size).
+2. Select the image layer and click **Active layer** in the panel.
+3. **Separation settings …** opens a large window (similar to Camera Raw):
+   - Left: the preview. It shows the simulation or single films, either fitted
+     to the window or zoomed to 100–400 % with real halftone dots. Clicking the
+     image zooms in or moves the view.
+   - Right: all settings for paper, inks, overprint colors, halftone, smoothing
+     and trapping.
+   - **Cancel** discards the changes.
+4. **Create layers** (in the window) or **Update layers** (in the panel, with
+   the last settings) creates a group “Separation” with:
+   - “Paper” (fill layer) at the bottom.
+   - One fill layer per ink, in print order, with a layer mask (= film),
+     blend mode Normal and opacity = overprint strength. The stack itself thus
+     shows the automatically calculated overprint colors.
+   - “Simulation” (exact overprint colors). It is only visible when the layer
+     stack cannot show the mix exactly (measured overprint colors, special
+     options).
 
-- **Papier und Druckfarben**: aus der Bibliothek, als CMYK oder als
-  Lab-Referenz (D50).
-- **Vordergrundfarbe**: übernimmt die Photoshop-Vordergrundfarbe als Lab-Wert.
-  So lassen sich Farben aus Photoshop-Farbbüchern oder per Pipette aus dem Bild
-  übernehmen. **In Bibliothek** speichert die aktuelle Farbe dauerhaft.
-- **Referenzfarben (RAL, HKS …)**: als JSON mit Lab-Werten importieren:
+   Everything is a single history step (Ctrl/Cmd+Z).
+5. Retouch the masks in Photoshop if needed.
+6. **Export films**: one 1-bit TIFF per ink (ink = black) at document
+   resolution, optionally mirrored. The masks are read back from Photoshop, so
+   retouching is included.
+
+## Colors
+
+- **Paper and inks**: from the library, as CMYK or as a Lab reference (D50).
+- **Color picker …**: opens the Photoshop color picker, including its color
+  libraries. The result is taken as a Lab value. **Add to library** saves the
+  current color permanently.
+- **Reference colors (RAL, HKS …)**: import them as JSON with Lab values:
 
   ```json
   { "colors": [{ "id": "ral-3020", "name": "RAL 3020", "lab": [L, a, b] }] }
   ```
 
-  Werte nur aus einer lizenzierten oder selbst gemessenen Quelle eintragen.
-  Am genauesten sind Messwerte der tatsächlich gedruckten Farbe auf dem
-  verwendeten Papier.
-- **Überdruckfarben**: automatisch aus Überdruckstärke und Reihenfolge
-  berechnet, oder je Kombination als Lab-Messwert oder Bibliotheksfarbe
-  vorgegeben, jeweils mit eigenem Bias.
+  Only enter values from a licensed source or your own measurements. The most
+  accurate values are measurements of the actual ink printed on the paper you
+  use.
+- **Overprint colors**: calculated automatically from overprint strength and
+  print order, or set per combination as a Lab measurement or library color,
+  each with its own bias.
 
-## Unterschiede zur Standalone-App
+## Differences from the standalone app
 
-Gleicher Ablauf und gleiche Logik (Palette und Vollton-Zuordnung sind gegen die
-Python-App getestet), an einigen Stellen verbessert:
+The workflow and logic are the same; the palette and the solid color
+assignment are tested against the Python app. Some parts are improved:
 
-- **Vollton**: exakte ΔE00-Zuordnung je Farbe statt einer groben Tabelle.
-- **AM-Raster**: Rasterdeckungen werden trilinear interpoliert (keine Stufen
-  in Verläufen). Die **Tonwertoptimierung** passt die Deckungen so an, dass die
-  gedruckte Mischung überlagerter Rasterpunkte (Neugebauer-Modell, gemischt in
-  XYZ) die Bildfarbe trifft. 0 % entspricht der App.
-- **Vorschau „Mischwirkung“** zeigt die erwartete Farbwirkung des Rasters ohne
-  Moiré; „Rasterpunkte“ zeigt echte Punkte.
-- **Glättung und Trapping** werden in der Vorschau maßstabsgerecht skaliert,
-  Vorschau und Ergebnis stimmen also überein.
+- **Solid**: exact ΔE00 assignment per color instead of a coarse lookup table.
+- **AM halftone**: coverages are interpolated trilinearly, so gradients show no
+  steps. **Tone optimization** adjusts the coverages so that the printed mix of
+  overlapping dots (Neugebauer model, mixed in XYZ) matches the image color.
+  0 % behaves like the app.
+- **“Blended look” preview** shows the expected color impression of the
+  halftone without moiré; “Halftone dots” shows the real dots.
+- **Smoothing and trapping** are scaled to the preview size, so preview and
+  result match.
 
-## Plugin in Photoshop laden (Entwicklung)
+## Loading the plugin in Photoshop (development)
 
-Voraussetzung: Photoshop 2024 (Version 25) oder neuer.
+Requires Photoshop 2024 (version 25) or later.
 
-1. In Photoshop unter **Voreinstellungen → Plug-ins** den
-   **Entwicklungsmodus aktivieren** und Photoshop neu starten.
-2. In der Creative-Cloud-App das **UXP Developer Tool** installieren und starten.
-3. **Add Plugin** wählen und `plugin/manifest.json` öffnen, dann **Load**.
-4. Das Panel erscheint unter **Plugins → Screenprint Separator**.
+1. In Photoshop, go to **Preferences → Plugins**, **enable developer mode** and
+   restart Photoshop.
+2. Install and start the **UXP Developer Tool** from the Creative Cloud app.
+3. Choose **Add Plugin**, open `plugin/manifest.json`, then click **Load**.
+4. The panel appears under **Plugins → Screenprint Separator**.
 
-Fehler zeigt das Panel unten an, Details stehen im UXP Developer Tool unter
-**Debug**.
+The panel shows errors at the bottom; details are in the UXP Developer Tool
+under **Debug**.
 
-## Sprachen
+## Languages
 
-Das Plugin folgt der Sprache der Photoshop-Oberfläche: Deutsch, wenn
-Photoshop auf Deutsch läuft, sonst Englisch. Unter **Optionen → Sprache** lässt
-sich die Sprache fest einstellen.
+The plugin follows the language of the Photoshop UI: German if Photoshop runs
+in German, otherwise English. The language can be set explicitly under
+**Options → Language**.
 
-Die Texte im Code sind Englisch und dienen als Schlüssel. Übersetzungen stehen
-in `plugin/locales/`, eine Datei je Sprache. Neue Sprache: `de.js` kopieren,
-die Werte übersetzen und die Datei in `plugin/i18n.js` eintragen. `npm test`
-meldet fehlende oder überzählige Einträge.
+Texts in the code are English and serve as keys. Translations live in
+`plugin/locales/`, one file per language. To add a language, copy `de.js`,
+translate the values and register the file in `plugin/i18n.js`. `npm test`
+reports missing or unused entries. Contributions are welcome.
 
 ## Tests
 
-Die Rechenlogik unter `plugin/core/` hängt nicht von Photoshop ab und lässt
-sich mit Node (ab Version 18) testen:
+The calculation code in `plugin/core/` does not depend on Photoshop and can be
+tested with Node (version 18 or later):
 
 ```bash
 npm test
 ```
 
-Dazu gehören ein Vollständigkeitstest der Übersetzungen und ein Rauchtest
-(`test/ui-smoke.js`), der das Einstellungsfenster ohne Photoshop in beiden
-Sprachen öffnet und alle Reiter durchklickt.
+This includes a completeness check of the translations and a smoke test
+(`test/ui-smoke.js`) that opens the settings window without Photoshop in both
+languages and clicks through all tabs.
 
-`test/make_golden.py` erzeugt die Vergleichsdaten aus der Python-App neu.
+`test/make_golden.py` regenerates the reference data from the Python app.
 
-## Lizenz
+## License
 
-MIT, siehe [LICENSE](LICENSE). Freie Nutzung, Änderung und Weitergabe erlaubt.
+MIT, see [LICENSE](LICENSE). Free to use, modify and distribute.
