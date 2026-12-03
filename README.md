@@ -31,19 +31,20 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
    - **Selected layer**: only the pixels of one layer, without its mask. Select
      the layer and click **Active layer**.
 
-   The panel preview follows changes to the source automatically (Options →
+   The previews follow changes to the source automatically (Options →
    “Update panel preview when the document changes”). The layers only change
-   when you click **Update layers**.
-3. **Separation settings …** opens a large window (similar to Camera Raw):
+   when you click **Create layers** or **Update layers**.
+3. **Separation settings …** opens a second panel (similar to Camera Raw, but
+   Photoshop stays usable: you can keep editing the image, e.g. brightness and
+   contrast, and watch the separation update). It can float or be docked; it is
+   also under **Plugins → Screenprint Separator → Separation settings**.
    - Left: the preview. It shows the simulation or single films, either fitted
-     to the window or zoomed to 100–400 % with real halftone dots. Clicking the
+     to the panel or zoomed to 100–400 % with real halftone dots. Clicking the
      image zooms in or moves the view.
    - Right: all settings for paper, inks, overprint colors, halftone, smoothing
-     and trapping.
-   - **Cancel** discards the changes. **Save** keeps them without creating
-     layers; **Update layers** in the panel applies them later.
-4. **Create layers** (in the window) or **Update layers** (in the panel, with
-   the last settings) creates a group “Separation” with:
+     and trapping. Changes apply immediately and are kept.
+4. **Create layers** (in the settings panel) or **Update layers** (in the
+   small panel) creates a group “Separation” with:
    - “Paper” (fill layer) at the bottom.
    - One fill layer per ink, in print order, with a layer mask (= film),
      blend mode Normal and opacity = overprint strength. The stack itself thus

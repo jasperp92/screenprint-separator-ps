@@ -5,7 +5,7 @@ const core = require("./core/model.js");
 const { separate, stateShares } = require("./core/separate.js");
 const { mixedStates } = require("./core/palette.js");
 const { rgbToHex, rgbToLab } = require("./core/color.js");
-const { cropSource, cutAndZoom, maskToRgb, halveSource } = require("./core/view.js");
+const { cutAndZoom, maskToRgb, halveSource } = require("./core/view.js");
 const i18n = require("./i18n.js");
 
 const { t } = i18n;
@@ -15,6 +15,9 @@ const MAX_INKS = 5;
 const THUMB_SIZE = 360;
 const DIALOG_SIZE = { width: 1280, height: 820 };
 const SIDE_WIDTH = 360;
+const PLUGIN_ID = "screenprint-separator-ps";
+const MAIN_PANEL = "separatorPanel";
+const SETTINGS_PANEL = "separationSettings";
 
 let state = loadState();
 i18n.setLocale(state.settings.language);
@@ -27,11 +30,13 @@ let ignoreEventsUntil = 0;
 let modelCache = { key: null, value: null };
 const timers = {};
 
-// Zustand des großen Fensters
+// Zustand des Einstellungs-Panels (eigenes, nicht modales Panel)
 const dlg = {
-  open: false,
-  full: null, // Quelle in voller Auflösung
+  active: false, // Panel wurde angelegt
   fit: null, // verkleinerte Quelle für „Einpassen“
+  fitHalf: null, // halbe Größe für die Schnellvorschau
+  crop: null, // { key, src } zuletzt gelesener Ausschnitt in voller Auflösung (Zoom)
+  version: 0, // zählt bei jedem Neulesen der Quelle hoch
   view: "sim",
   zoom: "fit",
   center: null,
@@ -39,7 +44,6 @@ const dlg = {
   size: { ...DIALOG_SIZE },
   tab: "colors",
   shares: null, // Flächenanteile der Zustände aus der letzten Vorschau
-  lastPickerAt: 0,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -88,10 +92,18 @@ function change(fn, { rebuild = true } = {}) {
   schedulePreview(60, { draft: true });
 }
 
+/** Meldung im Panel und, falls offen, im Einstellungs-Panel. */
 function setStatus(text, isError = false) {
-  const el = dlg.open ? $("dlg-status") : $("status");
-  el.textContent = text;
-  el.className = isError ? "small error" : "small muted";
+  for (const id of dlg.active ? ["status", "dlg-status"] : ["status"]) {
+    $(id).textContent = text;
+    $(id).className = isError ? "small error" : "small muted";
+  }
+}
+
+/** Zeile unter der Vorschau (Zoom, Rechenzeit). */
+function setPreviewStatus(text) {
+  $("dlg-status").textContent = text;
+  $("dlg-status").className = "small muted";
 }
 
 function errorText(error) {
@@ -306,9 +318,7 @@ function button(label, onClick, { quiet = false, title } = {}) {
 /** Photoshops Farbwähler öffnen und das Ergebnis als Lab übernehmen. */
 async function chooseColor(spec, currentRgb, title) {
   try {
-    dlg.lastPickerAt = Date.now();
     const picked = await ps.pickColor(currentRgb, title);
-    dlg.lastPickerAt = Date.now();
     if (!picked) return;
     const lab = picked.lab || rgbToLab(...picked.rgb);
     change(() => {
@@ -730,7 +740,7 @@ function buildHalftone(wrap) {
       select(Object.entries(shapeLabels()), s.shape, (value) => change(() => (s.shape = value))),
     ),
   );
-  const resolution = (dlg.full || thumbSource || {}).resolution;
+  const resolution = (dlg.fit || thumbSource || {}).resolution;
   if (resolution) {
     const cell = resolution / s.lpi;
     wrap.appendChild(
@@ -861,11 +871,14 @@ function buildOptions(wrap) {
           [1600, "1600 px"],
         ],
         s.previewSize,
-        (value) => change(() => (s.previewSize = Number(value))),
+        (value) => {
+          change(() => (s.previewSize = Number(value)));
+          loadPreviewSources();
+        },
       ),
     ),
   );
-  wrap.appendChild(hint(t("Resolution of the “Fit” view; applies the next time the window opens.")));
+  wrap.appendChild(hint(t("Resolution of the “Fit” view.")));
 }
 
 function buildLibrary(wrap) {
@@ -923,14 +936,14 @@ function stateLabel(palette, index) {
 }
 
 function renderStates() {
-  const el = dlg.open ? $("dlg-states") : $("states");
-  clear(el);
+  const panelEl = $("states");
+  clear(panelEl);
   try {
     const palette = getModel().palette;
-    if (!dlg.open) {
-      palette.rgb.forEach((rgb, i) => el.appendChild(swatch(rgb, palette.names[i])));
-      return;
-    }
+    palette.rgb.forEach((rgb, i) => panelEl.appendChild(swatch(rgb, palette.names[i])));
+    if (!dlg.active) return;
+    const el = $("dlg-states");
+    clear(el);
     let previous = null;
     palette.rgb.forEach((rgb, i) => {
       const plates = palette.masks[i].reduce((a, b) => a + b, 0);
@@ -1120,8 +1133,8 @@ function renderPanel() {
 }
 
 function render() {
-  if (dlg.open) renderDialog();
-  else renderPanel();
+  renderPanel();
+  if (dlg.active) renderDialog();
 }
 
 // ---------- Vorschau ----------
@@ -1136,7 +1149,7 @@ const EXACT_AFTER_MS = 500;
 function schedulePreview(delay = 120, { draft = false } = {}) {
   clearTimeout(timers.preview);
   clearTimeout(timers.exact);
-  const useDraft = draft && dlg.open;
+  const useDraft = draft && dlg.active;
   timers.preview = setTimeout(() => runPreview(useDraft), delay);
   if (useDraft) timers.exact = setTimeout(() => runPreview(false), delay + EXACT_AFTER_MS);
 }
@@ -1151,8 +1164,8 @@ async function runPreview(draft = false) {
   }
   previewRunning = true;
   try {
-    if (dlg.open) await runDialogPreview(draft);
-    else await runThumbPreview();
+    if (!draft) await runThumbPreview();
+    if (dlg.active && settingsVisible()) await runDialogPreview(draft);
   } catch (error) {
     setStatus(t("Preview: {error}", { error: errorText(error) }), true);
   } finally {
@@ -1171,7 +1184,7 @@ function previewJob(src, { scale, dots, draft = false }) {
   return {
     ...getModel(),
     settings: s,
-    dpi: (dlg.full || src).resolution * scale,
+    dpi: src.resolution * scale,
     scale,
     draft,
     halftoneView: s.mode === "halftone" && !dots ? "blend" : "dots",
@@ -1200,8 +1213,8 @@ function layoutDialog() {
   if (pane.width > 150 && pane.height > 150) {
     return { paneWidth: Math.floor(pane.width) - 4, paneHeight: Math.floor(pane.height) - 4 };
   }
-  // Ausweichweg, falls das Fenster keine Flex-Höhen liefert: feste Maße.
-  const rect = $("dlg").getBoundingClientRect();
+  // Ausweichweg, falls das Panel keine Flex-Höhen liefert: feste Maße.
+  const rect = $("dlg-root").getBoundingClientRect();
   const width = rect.width > 300 ? rect.width : dlg.size.width;
   const height = rect.height > 300 ? rect.height : dlg.size.height;
   const root = $("dlg-root");
@@ -1214,10 +1227,52 @@ function layoutDialog() {
   return { paneWidth, paneHeight };
 }
 
+/** Einstellungs-Panel sichtbar? (verborgene Panels haben keine Fläche) */
+function settingsVisible() {
+  const rect = $("dlg-root").getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0;
+}
+
+/** Größe der Quelle in voller Auflösung (aus den Grenzen der Vorschauquelle). */
+function fullSize() {
+  const b = dlg.fit.bounds;
+  return { width: Math.round(b.right - b.left), height: Math.round(b.bottom - b.top) };
+}
+
+/**
+ * Ausschnitt in voller Auflösung für den Zoom, direkt aus Photoshop gelesen
+ * (nur der sichtbare Bereich plus Rand). Bleibt gespeichert, bis sich Quelle
+ * oder Ausschnitt ändern.
+ */
+async function readCrop(x0, y0, width, height, pad) {
+  const b = dlg.fit.bounds;
+  const full = fullSize();
+  const left = Math.max(0, x0 - pad);
+  const top = Math.max(0, y0 - pad);
+  const right = Math.min(full.width, x0 + width + pad);
+  const bottom = Math.min(full.height, y0 + height + pad);
+  const key = [dlg.version, left, top, right, bottom].join("|");
+  if (!dlg.crop || dlg.crop.key !== key) {
+    const composite = source.kind === "composite";
+    if (composite) ignoreEventsUntil = Date.now() + 5000;
+    const src = await ps.readSource(source, 0, {
+      left: b.left + left,
+      top: b.top + top,
+      right: b.left + right,
+      bottom: b.top + bottom,
+    });
+    if (composite) ignoreEventsUntil = Date.now() + 1000;
+    dlg.crop = { key, src };
+  }
+  const src = dlg.crop.src;
+  const offsetX = src.left - Math.round(b.left);
+  const offsetY = src.top - Math.round(b.top);
+  return { ...src, inner: { x: x0 - offsetX, y: y0 - offsetY, width, height } };
+}
+
 async function runDialogPreview(draft = false) {
-  const { full } = dlg;
   const fit = draft ? dlg.fitHalf : dlg.fit;
-  if (!full || !fit) return;
+  if (!fit) return;
   const started = Date.now();
   const { paneWidth, paneHeight } = layoutDialog();
   const s = state.settings;
@@ -1242,14 +1297,15 @@ async function runDialogPreview(draft = false) {
     dlg.display = { mode: "fit" };
   } else {
     const zoom = Number(dlg.zoom);
+    const full = fullSize();
     const regionWidth = Math.min(full.width, Math.floor(paneWidth / zoom));
     const regionHeight = Math.min(full.height, Math.floor(paneHeight / zoom));
     const center = dlg.center || { x: full.width / 2, y: full.height / 2 };
     const x0 = Math.round(Math.min(full.width - regionWidth, Math.max(0, center.x - regionWidth / 2)));
     const y0 = Math.round(Math.min(full.height - regionHeight, Math.max(0, center.y - regionHeight / 2)));
-    const trapPx = (s.trapMm / 25.4) * full.resolution;
+    const trapPx = (s.trapMm / 25.4) * dlg.fit.resolution;
     const pad = Math.ceil(Math.max(16, s.smoothSize * 2, trapPx * 1.5 + 4));
-    const crop = cropSource(full, x0, y0, regionWidth, regionHeight, pad);
+    const crop = await readCrop(x0, y0, regionWidth, regionHeight, pad);
     const dots = s.mode !== "halftone" || s.halftoneOutput === "dots";
     const result = separate(crop, previewJob(crop, { scale: 1, dots, draft }));
     const raw = film === null ? result.simulation : maskToRgb(result.masks[film]);
@@ -1264,7 +1320,7 @@ async function runDialogPreview(draft = false) {
   img.style.width = `${displayWidth}px`;
   img.style.height = `${displayHeight}px`;
   renderStates();
-  setStatus(
+  setPreviewStatus(
     [
       dlg.zoom === "fit" ? t("Fit") : i18n.percent(Number(dlg.zoom) * 100),
       draft ? t("Quick preview") : `${Date.now() - started} ms`,
@@ -1274,8 +1330,9 @@ async function runDialogPreview(draft = false) {
 }
 
 function onPreviewClick(event) {
-  const { full, display } = dlg;
-  if (!full || !display) return;
+  const { fit, display } = dlg;
+  if (!fit || !display) return;
+  const full = fullSize();
   const rect = $("dlg-img").getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const rx = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
@@ -1302,6 +1359,8 @@ async function pickSource() {
       source = null;
       thumbSource = null;
       clear($("thumb"));
+      dlg.fit = dlg.fitHalf = dlg.crop = null;
+      $("dlg-img").src = "";
     } else {
       source = ps.currentSourceCandidate(state.settings.sourceMode);
       await reloadThumb();
@@ -1314,7 +1373,7 @@ async function pickSource() {
 
 /** Nach Änderungen im Dokument: dem aktiven Dokument folgen, Vorschau neu lesen. */
 async function onDocumentChanged() {
-  if (dlg.open || busy) return;
+  if (busy) return;
   if (state.settings.sourceMode === "composite") {
     const id = ps.activeDocumentId();
     if (!source || source.docId !== id) {
@@ -1333,80 +1392,70 @@ async function reloadThumb() {
     if (composite) ignoreEventsUntil = Date.now() + 5000;
     thumbSource = await ps.readSource(source, THUMB_SIZE);
     if (composite) ignoreEventsUntil = Date.now() + 1000;
-    schedulePreview(0);
   } catch (error) {
     thumbSource = null;
     setStatus(errorText(error), true);
   }
+  await loadPreviewSources();
+}
+
+/** Quelle für das Einstellungs-Panel neu lesen (Größe „Einpassen“). */
+async function loadPreviewSources() {
+  if (dlg.active && source) {
+    try {
+      const composite = source.kind === "composite";
+      if (composite) ignoreEventsUntil = Date.now() + 5000;
+      dlg.fit = await ps.readSource(source, state.settings.previewSize);
+      dlg.fitHalf = halveSource(dlg.fit);
+      if (composite) ignoreEventsUntil = Date.now() + 1000;
+    } catch (error) {
+      dlg.fit = dlg.fitHalf = null;
+      setStatus(errorText(error), true);
+    }
+    dlg.version++;
+    dlg.crop = null;
+    if (dlg.view !== "sim" && Number(dlg.view) >= state.inks.length) dlg.view = "sim";
+  } else if (!source) {
+    dlg.fit = dlg.fitHalf = dlg.crop = null;
+  }
+  schedulePreview(0);
 }
 
 // ---------- Aktionen ----------
 
+/** „Separationseinstellungen …“: das Einstellungs-Panel zeigen. */
 async function openDialog() {
-  if (busy) return;
   if (!source) await pickSource();
-  if (!source) return;
-  busy = true;
-  setStatus(t("Reading image at full resolution …"));
   try {
-    dlg.full = await ps.readSource(source, 0);
-    dlg.fit = await ps.readSource(source, state.settings.previewSize);
-    dlg.fitHalf = halveSource(dlg.fit);
-    if (source.kind === "composite") ignoreEventsUntil = Date.now() + 1000;
-  } catch (error) {
-    setStatus(errorText(error), true);
-    dlg.full = dlg.fit = dlg.fitHalf = null;
-    busy = false;
-    return;
-  }
-  busy = false;
-  setStatus("");
-  const snapshot = JSON.stringify(state);
-  dlg.open = true;
-  dlg.zoom = "fit";
-  dlg.center = null;
-  dlg.display = null;
-  renderDialog();
-  const dialog = $("dlg");
-  let lastSize = "";
-  timers.layout = setInterval(() => {
-    const rect = $("dlg-pane").getBoundingClientRect();
-    const size = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
-    if (size !== lastSize) {
-      lastSize = size;
-      schedulePreview(50);
+    const { pluginManager } = require("uxp");
+    const self = Array.from(pluginManager.plugins).find((p) => p.id === PLUGIN_ID);
+    if (self && typeof self.showPanel === "function") {
+      await self.showPanel(SETTINGS_PANEL);
+      return;
     }
-  }, 500);
-  let result;
-  for (;;) {
-    const closed = dialog.uxpShowModal({
-      title: t("Separation settings – {layer}", { layer: source.layerName }),
-      resize: "both",
-      size: { width: dlg.size.width, height: dlg.size.height },
-    });
-    schedulePreview(50);
-    result = await closed;
-    // Photoshops Farbwähler schließt das Fenster gelegentlich mit "Abbrechen".
-    const pickerGlitch = !["ok", "save", "cancel"].includes(result) && Date.now() - dlg.lastPickerAt < 3000;
-    if (!pickerGlitch) break;
-    renderDialog();
+  } catch (error) {
+    // Ausweichweg unten.
   }
-  clearInterval(timers.layout);
-  dlg.open = false;
-  if (result === "ok") {
-    await createLayers(dlg.full);
-  } else if (result === "save") {
-    saveState();
-    setStatus(t("Settings saved. “Update layers” applies them."));
-  } else {
-    state = core.normalizeState(JSON.parse(snapshot));
-    library = core.makeLibrary(state.userLibrary);
-    libraryVersion++;
-    saveState();
+  setStatus(t("Open the settings via Plugins → Screenprint Separator → Separation settings."));
+}
+
+/** Das Einstellungs-Panel wurde angelegt oder wieder gezeigt. */
+async function activateSettings() {
+  if (!dlg.active) {
+    dlg.active = true;
+    let lastSize = "";
+    timers.layout = setInterval(() => {
+      const rect = $("dlg-pane").getBoundingClientRect();
+      const size = `${Math.round(rect.width)}x${Math.round(rect.height)}`;
+      if (size !== lastSize) {
+        lastSize = size;
+        schedulePreview(50);
+      }
+    }, 500);
   }
-  dlg.full = dlg.fit = dlg.fitHalf = null;
-  renderPanel();
-  schedulePreview(0);
+  renderDialog();
+  if (!source) await pickSource();
+  else await loadPreviewSources();
 }
 
 /** Separation in voller Auflösung rechnen und Ebenen anlegen. */
@@ -1475,13 +1524,10 @@ function applyStaticTexts() {
   $("create").textContent = t("Update layers");
   $("export").textContent = t("Export films");
   $("panel-hint").textContent = t(
-    "“Separation settings …” opens the large window with preview and all settings. “Update layers” recalculates the group with the last settings.",
+    "“Separation settings …” opens a separate panel with preview and all settings; Photoshop stays usable meanwhile. “Update layers” recalculates the group with the current settings.",
   );
   $("lbl-view").textContent = t("View");
   $("lbl-zoom").textContent = t("Zoom");
-  $("dlg-cancel").textContent = t("Cancel");
-  $("dlg-save").textContent = t("Save");
-  $("dlg-save").setAttribute("title", t("Keep the settings without creating layers"));
   $("dlg-ok").textContent = t("Create layers");
 }
 
@@ -1492,16 +1538,49 @@ $("refresh").addEventListener("click", reloadThumb);
 $("open-dialog").addEventListener("click", openDialog);
 $("create").addEventListener("click", () => createLayers(null));
 $("export").addEventListener("click", exportFilms);
-$("dlg-ok").addEventListener("click", () => $("dlg").close("ok"));
-$("dlg-save").addEventListener("click", () => $("dlg").close("save"));
-$("dlg-cancel").addEventListener("click", () => $("dlg").close("cancel"));
+$("dlg-ok").addEventListener("click", () => createLayers(null));
 $("dlg-img").addEventListener("click", onPreviewClick);
 
 ps.onDocumentChange(() => {
-  if (dlg.open || busy || Date.now() < ignoreEventsUntil) return;
+  if (busy || Date.now() < ignoreEventsUntil) return;
   clearTimeout(timers.refresh);
   timers.refresh = setTimeout(onDocumentChanged, 800);
 });
 
 renderPanel();
 pickSource();
+
+// Zwei Panels: das kleine Panel und das Einstellungs-Panel mit Vorschau.
+// Photoshop übergibt je nach Version den Knoten direkt oder als event.node.
+function attach(id, arg) {
+  const node = arg && arg.node ? arg.node : arg;
+  const el = $(id);
+  if (node && typeof node.appendChild === "function" && el.parentNode !== node) node.appendChild(el);
+  if (node) el.style.display = ""; // erst im eigenen Panel sichtbar
+}
+
+try {
+  require("uxp").entrypoints.setup({
+    panels: {
+      [MAIN_PANEL]: {
+        create(arg) {
+          attach("panel", arg);
+        },
+        show(arg) {
+          attach("panel", arg);
+        },
+      },
+      [SETTINGS_PANEL]: {
+        create(arg) {
+          attach("dlg-root", arg);
+        },
+        show(arg) {
+          attach("dlg-root", arg);
+          activateSettings();
+        },
+      },
+    },
+  });
+} catch (error) {
+  // Ohne entrypoints (ältere Hosts) bleibt alles im ersten Panel.
+}

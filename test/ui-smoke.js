@@ -1,8 +1,9 @@
 "use strict";
 
-// Rauchtest für das Panel ohne Photoshop: minimale DOM-Attrappe und
+// Rauchtest für beide Panels ohne Photoshop: minimale DOM-Attrappe und
 // nachgebaute photoshop/uxp-Module. Klickt "Separationseinstellungen …",
-// schaltet alle Reiter durch und meldet Laufzeitfehler.
+// schaltet alle Reiter durch, ändert eine Einstellung, erzeugt Ebenen und
+// meldet Laufzeitfehler.
 // Aufruf: node test/ui-smoke.js [de_DE|en_US] (Photoshop-Sprache)
 
 const Module = require("node:module");
@@ -87,14 +88,28 @@ const uiLocale = process.argv[2] || "en_US";
 const byId = {};
 const documentListeners = { mouseup: [], mousemove: [] };
 const ids = [
-  "source-mode", "source", "pick-source", "refresh", "thumb", "states", "inks-summary", "open-dialog", "create",
-  "export", "status", "panel-hint", "lbl-view", "lbl-zoom", "dlg", "dlg-root", "dlg-view", "dlg-zoom", "dlg-pane", "dlg-img",
-  "dlg-states", "dlg-status", "dlg-tabs", "dlg-settings", "dlg-cancel", "dlg-save", "dlg-ok",
+  "panel", "source-mode", "source", "pick-source", "refresh", "thumb", "states", "inks-summary", "open-dialog", "create",
+  "export", "status", "panel-hint", "lbl-view", "lbl-zoom", "dlg-root", "dlg-view", "dlg-zoom", "dlg-pane", "dlg-img",
+  "dlg-states", "dlg-status", "dlg-tabs", "dlg-settings", "dlg-ok",
 ];
 for (const id of ids) byId[id] = new Element("div");
-let dialogResolve;
-byId.dlg.uxpShowModal = () => new Promise((resolve) => (dialogResolve = resolve));
-byId.dlg.close = (value) => dialogResolve && dialogResolve(value);
+// Panels: main.js meldet sie über entrypoints.setup an; showPanel zeigt das
+// Einstellungs-Panel wie Photoshop.
+const panelRoots = { main: new Element("div"), settings: new Element("div") };
+let entry = null;
+const uxpStub = {
+  host: { uiLocale },
+  storage: { localFileSystem: {}, formats: {} },
+  entrypoints: { setup: (config) => (entry = config) },
+  pluginManager: {
+    plugins: [
+      {
+        id: "screenprint-separator-ps",
+        showPanel: (id) => entry.panels[id].show(panelRoots.settings),
+      },
+    ],
+  },
+};
 
 global.document = {
   getElementById: (id) => byId[id],
@@ -141,7 +156,7 @@ const psStub = {
 const origLoad = Module._load;
 Module._load = function (request, parent, isMain) {
   if (request === "photoshop") return psStub;
-  if (request === "uxp") return { host: { uiLocale }, storage: { localFileSystem: {}, formats: {} } };
+  if (request === "uxp") return uxpStub;
   if (request === "./ps.js") {
     const real = origLoad.call(this, request, parent, isMain);
     return { ...real, readSource: async () => fakeSource(), currentSourceCandidate: () => ({ docId: 1, layerId: 2, layerName: "Hintergrund" }) };
@@ -158,10 +173,12 @@ function textOf(el) {
 
 const tick = () => new Promise((r) => setTimeout(r, 400));
 (async () => {
+  entry.panels.separatorPanel.create(panelRoots.main);
   await tick();
+  if (byId.panel.parentNode !== panelRoots.main) errors.push(new Error("Panel nicht eingehängt"));
   byId["open-dialog"].dispatch("click");
   await tick();
-  if (!dialogResolve) errors.push(new Error("Fenster wurde nicht geöffnet"));
+  if (byId["dlg-root"].parentNode !== panelRoots.settings) errors.push(new Error("Einstellungs-Panel nicht geöffnet"));
   const expected = uiLocale.startsWith("de") ? ["Farben", "Mischfarben", "Raster", "Optionen"] : ["Colors", "Overprints", "Halftone", "Options"];
   const tabLabels = byId["dlg-tabs"].children.map(textOf);
   if (tabLabels.join() !== expected.join()) errors.push(new Error(`Reiter: ${tabLabels.join(", ")}`));
@@ -192,35 +209,23 @@ const tick = () => new Promise((r) => setTimeout(r, 400));
   zoom.dispatch("change", { target: { selectedIndex: 1 } });
   await tick();
   const status = byId["dlg-status"].textContent || byId.status.textContent;
-  // Abbrechen verwirft eine Änderung, Speichern behält sie ohne Ebenen.
-  byId["dlg-cancel"].dispatch("click");
-  await tick();
+  // Änderungen gelten sofort und bleiben gespeichert; "Ebenen erzeugen" legt Ebenen an.
   const saved = JSON.stringify(store);
-  const changeSlider = () => {
-    const input = byId["dlg-settings"].querySelector("input");
-    input.value = String(Number(input.value || 0) + Number(input.attributes.step || 1));
-    input.dispatch("change");
-  };
-  byId["open-dialog"].dispatch("click");
+  const input = byId["dlg-settings"].querySelector("input");
+  input.value = String(Number(input.value || 0) + Number(input.attributes.step || 1));
+  input.dispatch("change");
   await tick();
-  changeSlider();
-  byId["dlg-cancel"].dispatch("click");
-  await tick();
-  if (JSON.stringify(store) !== saved) errors.push(new Error("Abbrechen hat Einstellungen behalten"));
-  byId["open-dialog"].dispatch("click");
-  await tick();
-  changeSlider();
+  if (JSON.stringify(store) === saved) errors.push(new Error("Einstellung nicht gespeichert"));
   let layersCreated = false;
   psStub.core.executeAsModal = () => (layersCreated = true);
-  byId["dlg-save"].dispatch("click");
+  byId["dlg-ok"].dispatch("click");
   await tick();
-  if (JSON.stringify(store) === saved) errors.push(new Error("Speichern hat Einstellungen nicht behalten"));
-  if (layersCreated) errors.push(new Error("Speichern hat Ebenen erzeugt"));
+  if (!layersCreated) errors.push(new Error("Ebenen erzeugen ohne Wirkung"));
   console.log("Status:", status, "|", byId.status.textContent);
   if (errors.length) {
     for (const e of errors) console.error("FEHLER:", e && e.stack ? e.stack : e);
     process.exit(1);
   }
-  console.log(`Rauchtest ok (${uiLocale}): Fenster geöffnet, alle Reiter aufgebaut.`);
+  console.log(`Rauchtest ok (${uiLocale}): beide Panels, alle Reiter, Ebenen erzeugen.`);
   process.exit(0);
 })();

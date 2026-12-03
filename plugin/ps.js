@@ -69,10 +69,11 @@ function currentSourceCandidate(mode = "composite") {
 }
 
 /**
- * Liest die Quellebene als 8-Bit-sRGB. maxSize verkleinert für die Vorschau
- * (lange Seite). Ergebnis enthält Lage im Dokument und Auflösung.
+ * Liest die Quelle als 8-Bit-sRGB. maxSize verkleinert für die Vorschau
+ * (lange Seite); region liest nur einen Ausschnitt (Dokumentkoordinaten).
+ * Ergebnis enthält Lage im Dokument und Auflösung.
  */
-async function readSource(source, maxSize = 0) {
+async function readSource(source, maxSize = 0, region = null) {
   return modal(t("Read source"), async () => {
     const doc = findDocument(source.docId);
     if (!doc) throw new Error(t("The source document is no longer open."));
@@ -95,6 +96,11 @@ async function readSource(source, maxSize = 0) {
       componentSize: 8,
     };
     if (layer) options.layerID = layer.id; // ohne layerID: Gesamtbild des Dokuments
+    if (region) {
+      options.sourceBounds = region; // Ausschnitt in Dokumentkoordinaten, volle Auflösung
+      fullWidth = region.right - region.left;
+      fullHeight = region.bottom - region.top;
+    }
     if (maxSize && Math.max(fullWidth, fullHeight) > maxSize) {
       options.targetSize = fullWidth >= fullHeight ? { width: maxSize } : { height: maxSize };
     }

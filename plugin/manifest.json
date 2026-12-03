@@ -12,11 +12,48 @@
     {
       "type": "panel",
       "id": "separatorPanel",
-      "label": { "default": "Screenprint Separator" },
-      "minimumSize": { "width": 260, "height": 300 },
-      "maximumSize": { "width": 2000, "height": 4000 },
-      "preferredDockedSize": { "width": 320, "height": 700 },
-      "preferredFloatingSize": { "width": 340, "height": 760 }
+      "label": {
+        "default": "Screenprint Separator"
+      },
+      "minimumSize": {
+        "width": 260,
+        "height": 300
+      },
+      "maximumSize": {
+        "width": 2000,
+        "height": 4000
+      },
+      "preferredDockedSize": {
+        "width": 320,
+        "height": 700
+      },
+      "preferredFloatingSize": {
+        "width": 340,
+        "height": 760
+      }
+    },
+    {
+      "type": "panel",
+      "id": "separationSettings",
+      "label": {
+        "default": "Separation settings"
+      },
+      "minimumSize": {
+        "width": 640,
+        "height": 420
+      },
+      "maximumSize": {
+        "width": 4000,
+        "height": 3000
+      },
+      "preferredDockedSize": {
+        "width": 900,
+        "height": 700
+      },
+      "preferredFloatingSize": {
+        "width": 1280,
+        "height": 820
+      }
     }
   ],
   "requiredPermissions": {

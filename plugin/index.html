@@ -118,10 +118,7 @@
         margin-bottom: 6px;
       }
 
-      /* Fenster im Stil von Camera Raw */
-      #dlg {
-        padding: 0;
-      }
+      /* Einstellungs-Panel im Stil von Camera Raw */
       .dlg-root {
         position: absolute;
         left: 0;
@@ -322,8 +319,7 @@
       <div class="hint" id="panel-hint" style="margin-top: 8px"></div>
     </div>
 
-    <dialog id="dlg">
-      <div class="dlg-root" id="dlg-root">
+    <div class="dlg-root" id="dlg-root" style="display: none">
         <div class="dlg-main">
           <div class="row">
             <span id="lbl-view">View</span>
@@ -339,13 +335,10 @@
           <div id="dlg-tabs"></div>
           <div id="dlg-settings" class="scroll"></div>
           <div class="dlg-buttons">
-            <sp-button variant="secondary" id="dlg-cancel">Cancel</sp-button>
-            <sp-button variant="secondary" id="dlg-save">Save</sp-button>
             <sp-button variant="cta" id="dlg-ok">Create layers</sp-button>
           </div>
         </div>
       </div>
-    </dialog>
     <script src="main.js"></script>
   </body>
 </html>

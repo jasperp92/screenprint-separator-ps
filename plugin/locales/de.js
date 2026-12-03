@@ -10,11 +10,10 @@ module.exports = {
   "Separation settings …": "Separationseinstellungen …",
   "Update layers": "Ebenen aktualisieren",
   "Export films": "Filme exportieren",
-  "“Separation settings …” opens the large window with preview and all settings. “Update layers” recalculates the group with the last settings.":
-    "„Separationseinstellungen …“ öffnet das große Fenster mit Vorschau und allen Einstellungen. „Ebenen aktualisieren“ rechnet die Gruppe mit den letzten Einstellungen neu.",
+  "“Separation settings …” opens a separate panel with preview and all settings; Photoshop stays usable meanwhile. “Update layers” recalculates the group with the current settings.":
+    "„Separationseinstellungen …“ öffnet ein eigenes Panel mit Vorschau und allen Einstellungen; Photoshop bleibt dabei bedienbar. „Ebenen aktualisieren“ rechnet die Gruppe mit den aktuellen Einstellungen neu.",
   "View": "Anzeige",
   "Zoom": "Zoom",
-  "Cancel": "Abbrechen",
   "Source": "Quelle",
   "All visible layers": "Alle sichtbaren Ebenen",
   "All visible layers (without separation)": "Alle sichtbaren Ebenen (ohne Separation)",
@@ -23,13 +22,10 @@ module.exports = {
   "“All visible layers” separates what you see: masks, filters and adjustment layers are included, the “Separation” group is left out. “Selected layer” uses only the pixels of one layer, without its mask.":
     "„Alle sichtbaren Ebenen“ separiert, was du siehst: Masken, Filter und Einstellungsebenen wirken mit, die Gruppe „Separation“ bleibt außen vor. „Ausgewählte Ebene“ nimmt nur die Pixel einer Ebene, ohne ihre Maske.",
   "Quick preview": "Schnellvorschau",
-  "Save": "Speichern",
-  "Keep the settings without creating layers": "Einstellungen übernehmen, ohne Ebenen zu erzeugen",
-  "Settings saved. “Update layers” applies them.": "Einstellungen gespeichert. „Ebenen aktualisieren“ wendet sie an.",
+  "Open the settings via Plugins → Screenprint Separator → Separation settings.": "Einstellungen über Plugins → Screenprint Separator → Separation settings öffnen.",
   "Create layers": "Ebenen erzeugen",
   "Source: {name}": "Quelle: {name}",
   "No source: select an image layer and click “Active layer”.": "Keine Quelle: Bildebene auswählen und „Aktive Ebene“ klicken.",
-  "Separation settings – {layer}": "Separationseinstellungen – {layer}",
   "Colors": "Farben",
   "Overprints": "Mischfarben",
   "Halftone": "Raster",
@@ -118,8 +114,7 @@ module.exports = {
   "Export films mirrored": "Filme gespiegelt exportieren",
   "Update panel preview when the document changes": "Panel-Vorschau bei Änderungen im Dokument aktualisieren",
   "Preview resolution": "Vorschauauflösung",
-  "Resolution of the “Fit” view; applies the next time the window opens.":
-    "Auflösung der Ansicht „Einpassen“; wirkt beim nächsten Öffnen des Fensters.",
+  "Resolution of the “Fit” view.": "Auflösung der Ansicht „Einpassen“.",
   "Color library": "Farbbibliothek",
   "{total} colors, {own} of them your own.": "{total} Farben, davon {own} eigene.",
   "Import reference colors (e.g. RAL, HKS) as JSON with Lab values:": "Referenzfarben (z. B. RAL, HKS) als JSON mit Lab-Werten importieren:",
@@ -144,7 +139,6 @@ module.exports = {
 
   // Abläufe und Meldungen
   "Preview: {error}": "Vorschau: {error}",
-  "Reading image at full resolution …": "Lese Bild in voller Auflösung …",
   "Calculating separation at full resolution …": "Berechne Separation in voller Auflösung …",
   "Creating layers …": "Lege Ebenen an …",
   "Screen print separation": "Siebdruck-Separation",
