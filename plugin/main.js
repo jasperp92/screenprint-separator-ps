@@ -850,7 +850,7 @@ function buildOptions(wrap) {
   wrap.appendChild(
     checkbox(t("Ignore overprint strength for color simulation"), s.preserveSolid, (v) => (s.preserveSolid = v), INFO.preserveSolid),
   );
-  wrap.appendChild(checkbox(t("Export films mirrored"), s.filmMirror, (v) => (s.filmMirror = v)));
+  wrap.appendChild(checkbox(t("Export film positives mirrored"), s.filmMirror, (v) => (s.filmMirror = v)));
   wrap.appendChild(
     checkbox(t("Update preview when the document changes"), s.autoRefresh, (v) => (s.autoRefresh = v)),
   );
@@ -1025,7 +1025,7 @@ function renderDialog() {
   if (dlg.view !== "sim" && Number(dlg.view) >= state.inks.length) dlg.view = "sim";
   fillSelect(
     $("dlg-view"),
-    [["sim", "Simulation"], ...state.inks.map((ink, i) => [String(i), `Film ${i + 1} · ${ink.name}`])],
+    [["sim", "Simulation"], ...state.inks.map((ink, i) => [String(i), t("Film positive {n} · {name}", { n: i + 1, name: ink.name })])],
     dlg.view,
     (value) => {
       dlg.view = value;
@@ -1403,9 +1403,9 @@ async function exportFilms() {
   if (busy) return;
   busy = true;
   try {
-    setStatus(t("Exporting films …"));
+    setStatus(t("Exporting film positives …"));
     const result = await ps.exportFilms({ mirror: state.settings.filmMirror });
-    if (result) setStatus(t("{n} films saved to {folder}: {files}", { n: result.files.length, folder: result.folder, files: result.files.join(", ") }));
+    if (result) setStatus(t("{n} film positives saved to {folder}: {files}", { n: result.files.length, folder: result.folder, files: result.files.join(", ") }));
     else setStatus(t("Export cancelled."));
   } catch (error) {
     setStatus(t("Export failed: {error}", { error: errorText(error) }), true);
@@ -1419,7 +1419,7 @@ async function exportFilms() {
 /** Texte, die fest in index.html stehen, in der aktuellen Sprache setzen. */
 function applyStaticTexts() {
   $("refresh").setAttribute("title", t("Reload"));
-  $("export").textContent = t("Export films");
+  $("export").textContent = t("Export film positives …");
   $("lbl-view").textContent = t("View");
   $("lbl-zoom").textContent = t("Zoom");
   $("dlg-ok").textContent = t("Create layers");

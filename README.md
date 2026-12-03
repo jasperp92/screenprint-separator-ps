@@ -38,14 +38,14 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
 
    The preview follows changes to the source automatically (Options → “Update
    preview when the document changes”). It shows the simulation or single
-   films, either fitted to the panel or zoomed to 100–400 % with real halftone
-   dots. Clicking the image zooms in or moves the view.
+   film positives, either fitted to the panel or zoomed to 100–400 % with
+   real halftone dots. Clicking the image zooms in or moves the view.
 4. Set paper, inks, overprint colors, halftone, smoothing and trapping in the
    tabs. Changes apply immediately and are kept.
 5. **Create layers** creates a group “Separation” (an existing one is
    replaced). The layers only change when you click it:
    - “Paper” (fill layer) at the bottom.
-   - One fill layer per ink, in print order, with a layer mask (= film),
+   - One fill layer per ink, in print order, with a layer mask (= film positive),
      blend mode Normal and opacity = overprint strength. The stack itself thus
      shows the automatically calculated overprint colors.
    - “Simulation” (exact overprint colors). It is only visible when the layer
@@ -60,13 +60,13 @@ dots. Painting: Jasper Precht, “Späti P-West”, oil on canvas, 2026.*
    ink) and opacity. The simulation stays hidden because the stack already
    shows the overprints exactly.*
 6. Retouch the masks in Photoshop if needed.
-7. **Export films**: one 1-bit TIFF per ink (ink = black) at document
+7. **Export film positives …**: one 1-bit TIFF per ink (ink = black) at document
    resolution, optionally mirrored. The masks are read back from Photoshop, so
    retouching is included.
 
-   ![Films for the four inks](docs/images/films.png)
+   ![Film positives for the four inks](docs/images/films.png)
 
-   *The four films of the example's solid separation (black = ink).*
+   *The four film positives of the example's solid separation (black = ink).*
 
 ## Colors
 

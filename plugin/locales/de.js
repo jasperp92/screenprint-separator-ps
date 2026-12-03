@@ -7,7 +7,9 @@ module.exports = {
   // Panel und Fenster
   "Active layer": "Aktive Ebene",
   "Reload": "Neu einlesen",
-  "Export films": "Filme exportieren",
+  "Export film positives …": "Filmpositive exportieren …",
+  "Export film positives": "Filmpositive exportieren",
+  "Film positive {n} · {name}": "Filmpositiv {n} · {name}",
   "View": "Anzeige",
   "Zoom": "Zoom",
   "Source": "Quelle",
@@ -107,7 +109,7 @@ module.exports = {
   "Automatic (Photoshop language)": "Automatisch (Photoshop-Sprache)",
   "Don't include paper in overprint colors": "Papier nicht in Mischfarben einrechnen",
   "Ignore overprint strength for color simulation": "Überdruckstärke für Farbsimulation ignorieren",
-  "Export films mirrored": "Filme gespiegelt exportieren",
+  "Export film positives mirrored": "Filmpositive gespiegelt exportieren",
   "Update preview when the document changes": "Vorschau bei Änderungen im Dokument aktualisieren",
   "Preview resolution": "Vorschauauflösung",
   "Resolution of the “Fit” view.": "Auflösung der Ansicht „Einpassen“.",
@@ -142,8 +144,8 @@ module.exports = {
   "The simulation layer is visible (measured overprint colors or special options).":
     "Die Simulationsebene ist eingeblendet (gemessene Mischfarben oder Sonderoptionen).",
   "Error: {error}": "Fehler: {error}",
-  "Exporting films …": "Exportiere Filme …",
-  "{n} films saved to {folder}: {files}": "{n} Filme gespeichert in {folder}: {files}",
+  "Exporting film positives …": "Exportiere Filmpositive …",
+  "{n} film positives saved to {folder}: {files}": "{n} Filmpositive gespeichert in {folder}: {files}",
   "Export cancelled.": "Export abgebrochen.",
   "Export failed: {error}": "Export fehlgeschlagen: {error}",
 

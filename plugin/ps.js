@@ -1,6 +1,6 @@
 "use strict";
 
-// Anbindung an Photoshop: Pixel lesen, Ebenen anlegen, Filme exportieren.
+// Anbindung an Photoshop: Pixel lesen, Ebenen anlegen, Filmpositive exportieren.
 
 const { app, core, imaging, action, constants } = require("photoshop");
 const { storage } = require("uxp");
@@ -321,7 +321,7 @@ function safeName(value) {
 async function exportFilms({ mirror }) {
   const folder = await storage.localFileSystem.getFolder();
   if (!folder) return null;
-  return modal(t("Export films"), async () => {
+  return modal(t("Export film positives"), async () => {
     const doc = activeDocument();
     const group = topLevelGroups(doc)[0];
     if (!group) throw new Error(t("No “Separation” group in the active document."));
