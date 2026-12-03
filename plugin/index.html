@@ -190,14 +190,16 @@
         min-height: 0;
         padding-right: 8px;
       }
+      /* Untereinander über die volle Breite: lange Beschriftungen ohne Umbruch,
+         Reihenfolge wie im Ablauf (erst erzeugen, dann exportieren). */
       .dlg-buttons {
         display: flex;
-        flex-direction: row;
-        justify-content: flex-end;
+        flex-direction: column;
         padding-top: 8px;
       }
       .dlg-buttons > * {
-        margin-left: 8px;
+        width: 100%;
+        margin-top: 6px;
       }
       .layer-list {
         margin-bottom: 8px;
@@ -335,8 +337,8 @@
         <div id="dlg-settings" class="scroll"></div>
         <div id="status" class="small muted"></div>
         <div class="dlg-buttons">
-          <sp-button variant="secondary" id="export">Export film positives …</sp-button>
           <sp-button variant="cta" id="dlg-ok">Create layers</sp-button>
+          <sp-button variant="secondary" id="export">Export film positives …</sp-button>
         </div>
       </div>
     </div>
