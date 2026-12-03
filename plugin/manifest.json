@@ -57,6 +57,9 @@
     }
   ],
   "requiredPermissions": {
-    "localFileSystem": "request"
+    "localFileSystem": "request",
+    "ipc": {
+      "enablePluginCommunication": true
+    }
   }
 }

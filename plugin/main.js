@@ -1434,7 +1434,8 @@ async function openDialog() {
       return;
     }
   } catch (error) {
-    // Ausweichweg unten.
+    // Ausweichweg unten; Grund für die Fehlersuche in der UXP-Konsole.
+    console.error("showPanel:", error);
   }
   setStatus(t("Open the settings via Plugins → Screenprint Separator → Separation settings."));
 }
